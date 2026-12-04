@@ -1,0 +1,2301 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>핀포인트 홈</title>
+<style>
+:root{--bg:#0b0d10;--panel:#15181d;--panel2:#1d2128;--line:#2a2f37;--text:#f2f4f7;--muted:#a6adb8;--faint:#7c838e;--yellow:#ffd447;--red:#ff5a4e;--mint:#3ddc97;--blue:#6aa8ff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(11,13,16,.94);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.3px}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pill.ok{color:var(--text)}.pill.ok i{background:var(--mint)}
+.pill.bad{color:#ffd0cc}.pill.bad i{background:var(--red)}
+.pill.wait i{background:var(--yellow)}
+a.link{color:var(--muted);font-size:13px;text-decoration:none;border:1px solid var(--line);padding:5px 10px;border-radius:99px}
+main{padding:12px 16px;display:grid;gap:12px;max-width:720px;margin:auto}
+.card{background:var(--panel);border-radius:16px;padding:14px}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ch b{font-size:15px;white-space:nowrap}
+.ch .pill{min-width:0}.ch .pill span{min-width:0;overflow-wrap:anywhere}
+.hint{font-size:12px;color:var(--faint);margin:6px 0 0;line-height:1.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dev{background:var(--panel2);border-radius:12px;padding:12px}
+.dname{font-size:13px;color:var(--muted)}
+.big{font-size:34px;font-weight:800;letter-spacing:-1px;margin:4px 0 6px}
+.big small{font-size:14px;font-weight:600;color:var(--muted);margin-left:4px}
+.bar{height:6px;border-radius:3px;background:#2b3038;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--yellow);transition:width .4s}
+.sub{font-size:12px;color:var(--faint);margin-top:6px;min-height:16px}
+.sensors{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:12px}
+.sensors b{color:var(--text);font-weight:600}
+.said{font-size:15px;color:var(--text);margin-bottom:8px;line-height:1.4}
+.said.empty{color:var(--faint);font-size:13px}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ol.steps li{display:grid;grid-template-columns:22px 78px 1fr;gap:6px;align-items:start;font-size:13px;line-height:1.45}
+ol.steps li::before{content:"";width:16px;height:16px;border-radius:50%;margin-top:1px;background:var(--faint)}
+ol.steps li.ok::before{background:var(--mint)}
+ol.steps li.fail::before{background:var(--red)}
+ol.steps li.warn::before{background:var(--yellow)}
+ol.steps li.run::before{background:transparent;border:2px solid var(--blue);border-top-color:transparent;animation:spin .8s linear infinite;width:12px;height:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+ol.steps li b{color:var(--muted);font-weight:600}
+ol.steps li span{color:var(--text);word-break:keep-all}
+.timers{display:grid;gap:6px;margin-top:10px}
+.timer{display:flex;gap:8px;align-items:center;font-size:13px;background:var(--panel2);border-radius:10px;padding:8px 10px}
+.timer span{flex:1}
+.btn{font:inherit;font-size:14px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:40px}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--yellow);color:#111;border-color:var(--yellow);font-weight:700}
+.btn.danger{background:#3a1715;border-color:#6b2420;color:#ffd0cc;font-weight:700}
+.btn.ghost{background:transparent}
+.btn.small{min-height:32px;padding:5px 10px;font-size:13px}
+.btn.wide{width:100%;margin-top:10px}
+.btn:disabled{opacity:.5}
+label.opt{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;padding:8px 0;border-top:1px solid var(--line)}
+label.opt:first-of-type{border-top:0}
+label.opt input{margin-top:3px;width:18px;height:18px;accent-color:var(--yellow);flex:none}
+.sw{position:relative;display:inline-block;width:46px;height:26px;margin-left:auto}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw i{position:absolute;inset:0;border-radius:99px;background:#3a3f48;transition:.2s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:var(--mint)}
+.sw input:checked+i::after{transform:translateX(20px)}
+.goal{font-size:13px;color:var(--muted);background:var(--panel2);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.goal b{color:var(--yellow)}
+.camwrap{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.camwrap video,.camwrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.camtag{position:absolute;left:8px;top:8px;font-size:12px;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:8px}
+.camwrap.pick{outline:3px solid var(--yellow)}
+ol.mini{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.rl{display:flex;justify-content:space-between;font-size:14px;margin-top:10px}
+.rl output{color:var(--yellow);font-weight:700}
+input[type=range]{width:100%;accent-color:var(--yellow);margin:8px 0 2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--panel2);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:22px;font-weight:800}
+.stat span{font-size:12px;color:var(--faint)}
+.errs{font-size:12px;color:var(--muted);margin-top:8px;min-height:16px}
+ol.log{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:360px;overflow:auto}
+ol.log li{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;border-left:3px solid var(--faint)}
+ol.log li.ok{border-left-color:var(--mint)}
+ol.log li.fail{border-left-color:var(--red)}
+ol.log li .m{color:var(--faint);font-size:12px}
+.fl{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+input[type=text],input[type=password],input[type=number],input:not([type]),select{font:inherit;font-size:15px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:40px}
+input.grow{flex:1;min-width:120px}
+input.num{width:84px}
+#cmdbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,16,.97);border-top:1px solid var(--line)}
+#cmdbar input{flex:1;min-width:0;font-size:16px;border-radius:12px;min-height:48px}
+.mic{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--yellow);display:grid;place-items:center}
+.mic svg{width:24px;height:24px}
+.mic.on{background:var(--red);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.sendb{flex:none;min-height:48px;border-radius:12px}
+#banner{position:sticky;top:52px;z-index:4;margin:0;padding:10px 16px;font-size:14px;line-height:1.45;background:#3a1715;color:#ffd0cc;border-bottom:1px solid #6b2420}
+#banner.okb{background:#123526;color:#c9f5df;border-color:#1f5a3f}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92%;background:#f2f4f7;color:#111;font-size:14px;line-height:1.4;padding:10px 14px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;text-align:center}
+#toast.on{opacity:1}
+ol.steps li>*{min-width:0}
+.llmx{grid-column:2/-1;display:grid;gap:6px;background:var(--panel2);border-radius:10px;padding:8px 10px;margin-top:2px;min-width:0;overflow-wrap:anywhere}
+.llmx>div{min-width:0}
+.llmx code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--yellow);word-break:break-all}
+.llmx .lab{font-size:12px;color:var(--faint)}
+.att{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.att span{font-size:13px;padding:2px 6px;border-radius:6px;background:rgba(255,212,71,var(--a));color:var(--text)}
+.att span.hot{color:#111}
+.llmx .q{display:flex;gap:8px;margin-top:2px}
+.vc-say{font-size:22px;font-weight:700;line-height:1.35;margin:4px 0 2px;color:var(--text);word-break:keep-all}
+.vc-now .lab{font-size:12px;color:var(--faint)}
+ol.vc-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+ol.vc-list li{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+ol.vc-list li b{color:var(--text);font-weight:600}
+ol.vc-list .mark{font-weight:700;margin-right:6px}
+ol.vc-list .ok{color:var(--mint)}
+ol.vc-list .mid{color:var(--yellow)}
+ol.vc-list .bad{color:var(--red)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>핀포인트 홈</h1>
+  <span id="conn" class="pill" role="status"><i></i><span>기기 주소 없음</span></span>
+  <span class="sp"></span>
+  <a class="link" href="index.html">레이더</a>
+</header>
+<p id="banner" hidden></p>
+
+<main>
+  <section class="card" aria-label="기기 상태">
+    <div class="row2">
+      <div class="dev">
+        <div class="dname">조명 (LED)</div>
+        <div class="big" id="lightVal">–</div>
+        <div class="bar"><i id="lightBar"></i></div>
+        <div class="sub" id="lightSub"></div>
+      </div>
+      <div class="dev">
+        <div class="dname">커튼 (서보모터)</div>
+        <div class="big" id="curtVal">–</div>
+        <div class="bar"><i id="curtBar"></i></div>
+        <div class="sub" id="curtSub"></div>
+      </div>
+    </div>
+    <div class="sensors" id="sensors"></div>
+  </section>
+
+  <section class="card" aria-label="에이전트 판단 과정">
+    <div class="ch"><b>에이전트 판단 과정</b><span class="sp"></span><span class="hint" id="agentWhen" style="margin:0"></span></div>
+    <div class="said empty" id="said">아래에서 말하거나 입력하면 해석 → 안전 검사 → 실행 → 결과 확인 과정이 여기에 나와요.</div>
+    <ol class="steps" id="steps"></ol>
+    <div class="timers" id="timers"></div>
+  </section>
+
+  <section class="card" aria-label="나만의 LLM">
+    <div class="ch"><b>나만의 LLM</b><span class="sp"></span><span id="llmPill" class="pill wait"><i></i><span>불러오는 중</span></span></div>
+    <p class="hint" style="margin:0 0 10px">GPT·Gemini 없이 직접 만들고 학습시킨 언어모델이에요. 인터넷 없이 이 폰 안에서만 계산해요.</p>
+    <div class="stats" id="llmStats"></div>
+    <div class="row">
+      <button class="btn" id="benchBtn">폰에서 해석 시험</button>
+    </div>
+    <p class="hint" id="benchOut"></p>
+  </section>
+
+  <section class="card" aria-label="음성 인식 점검">
+    <div class="ch"><b>음성 인식 점검</b><span class="sp"></span><span id="vcPill" class="pill"><i></i><span>아직 안 함</span></span></div>
+    <p class="hint" style="margin:0 0 10px">나오는 문장을 소리 내어 읽으면, 폰이 들은 말과 핀포인트가 이해한 뜻을 그 문장을 글로 넣었을 때와 비교해요. 점검하는 동안에는 기기를 움직이거나 전화를 걸지 않아요.</p>
+    <div class="goal vc-now" id="vcNow" hidden>
+      <div class="lab">이렇게 말해 보세요 · <span id="vcPos"></span></div>
+      <div class="vc-say" id="vcSay"></div>
+      <div class="hint" id="vcHint" style="margin:0"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="vcMic">말하기</button>
+        <button class="btn small ghost" id="vcSkip">건너뛰기</button>
+        <button class="btn small ghost" id="vcStop">끝내기</button>
+      </div>
+      <div class="hint" id="vcStatus" style="margin:6px 0 0" role="status"></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="vcStart">점검 시작</button>
+      <button class="btn ghost" id="vcFree">아무 말이나 해 보기</button>
+      <button class="btn small ghost" id="vcCsv" disabled>결과 CSV</button>
+    </div>
+    <label class="fl" for="vcName">전화 문장에 넣을 이름 (연락처에 있는 사람)</label>
+    <input id="vcName" autocomplete="off" maxlength="20" placeholder="예: 엄마">
+    <p class="hint" id="vcHist"></p>
+    <ol class="vc-list" id="vcList"></ol>
+  </section>
+
+  <section class="card" aria-label="자율 모드">
+    <div class="ch"><b>자율 모드</b><label class="sw" aria-label="자율 모드 켜기"><input type="checkbox" id="autoOn"><i></i></label></div>
+    <div class="goal" id="goal">목표: 없음</div>
+    <label class="opt"><input type="checkbox" id="optPresence"><span>카메라로 사람을 보고, 자리를 비우면 조명을 끄고 돌아오면 다시 켜기</span></label>
+    <label class="opt"><input type="checkbox" id="optDark"><span>주변이 어두우면 조명 켜기 (폰 조도 센서)</span></label>
+    <label class="opt"><input type="checkbox" id="optKeep"><span>기기 상태를 계속 확인해서 목표와 다르면 다시 맞추기</span></label>
+    <div class="camwrap" id="camWrap" hidden><video id="cam" playsinline muted></video><canvas id="camOv"></canvas><span class="camtag" id="camTag">카메라</span></div>
+    <div class="row">
+      <button class="btn small" id="camBtn">카메라 켜기</button>
+      <button class="btn small" id="flipBtn">앞/뒤 바꾸기</button>
+      <button class="btn small" id="roiBtn">불빛 위치 지정</button>
+    </div>
+    <p class="hint">불빛 위치를 지정하면, 조명을 바꿀 때 카메라로 실제 밝기 변화까지 확인해요.</p>
+    <ol class="mini" id="autoLog"></ol>
+  </section>
+
+  <section class="card" aria-label="직접 조작">
+    <div class="ch"><b>직접 조작</b></div>
+    <div class="rl"><span>조명 밝기</span><output id="ledOut">0%</output></div>
+    <input type="range" id="ledR" min="0" max="100" step="5" value="0" aria-label="조명 밝기">
+    <div class="rl"><span>커튼 열림</span><output id="curOut">0%</output></div>
+    <input type="range" id="curR" min="0" max="100" step="5" value="0" aria-label="커튼 열림">
+    <div class="row">
+      <button class="btn" data-say="불 켜 줘">켜기</button>
+      <button class="btn" data-say="불 꺼 줘">끄기</button>
+      <button class="btn" data-say="커튼 열어 줘">열기</button>
+      <button class="btn" data-say="커튼 닫아 줘">닫기</button>
+    </div>
+    <button class="btn danger wide" id="estop">비상 정지</button>
+  </section>
+
+  <section class="card" aria-label="제어 기록과 성공률">
+    <div class="ch"><b>제어 기록 · 성공률</b></div>
+    <div class="stats" id="stats"></div>
+    <div class="errs" id="errs"></div>
+    <div class="row">
+      <select id="testN" aria-label="시험 횟수"><option>10</option><option selected>20</option><option>50</option></select>
+      <button class="btn" id="testBtn">자동 시험</button>
+      <button class="btn" id="csvBtn">CSV 저장</button>
+      <button class="btn ghost" id="clrBtn">기록 지우기</button>
+    </div>
+    <ol class="log" id="logList"></ol>
+  </section>
+
+  <section class="card" aria-label="설정">
+    <div class="ch"><b>설정</b></div>
+    <label class="fl" for="addr">기기 주소 (보드 시리얼 모니터에 나온 주소)</label>
+    <div class="row" style="margin-top:0">
+      <input id="addr" class="grow" inputmode="url" autocomplete="off" placeholder="예: 192.168.0.23">
+      <button class="btn" id="findBtn">자동 찾기</button>
+      <button class="btn" id="pingBtn">연결 확인</button>
+    </div>
+    <label class="opt" style="margin-top:6px"><input type="checkbox" id="llmOn"><span>나만의 LLM으로 말 해석하기 (끄면 규칙 해석기를 씀)</span></label>
+    <label class="fl" for="confTh">확신도가 이보다 낮으면 실행하기 전에 다시 묻기</label>
+    <div class="row" style="margin-top:0">
+      <input id="confTh" type="number" class="num" min="0" max="100" step="5" aria-label="확인 기준 확신도"><span class="hint" style="margin:0">%</span>
+    </div>
+    <label class="opt"><input type="checkbox" id="voiceOn"><span>결과를 음성으로 알려 주기</span></label>
+    <label class="fl" for="callDelay">전화: 걸기 전 기다리는 시간 (이 사이에 ‘취소’라고 하거나 버튼으로 멈출 수 있어요)</label>
+    <div class="row" style="margin-top:0">
+      <input id="callDelay" type="number" class="num" min="0" max="10" step="1" aria-label="전화 걸기 전 기다리는 초"><span class="hint" style="margin:0">초 (0이면 바로 걸기)</span>
+    </div>
+    <label class="opt"><input type="checkbox" id="listenOnOpen"><span>앱을 열면 바로 말 듣기 (갤럭시: 설정 → 유용한 기능 → 측면 버튼 → 두 번 누르기 → 앱 열기 → 핀포인트로 정하면 빅스비처럼 버튼 두 번에 바로 말할 수 있어요)</span></label>
+    <label class="opt"><input type="checkbox" id="followListen"><span>말로 시켰는데 핀포인트가 되물으면(누구에게? · 몇 번? · 할까요?) 안내가 끝난 뒤 마이크를 다시 켜기</span></label>
+    <div class="row" style="margin-top:0">
+      <button class="btn small ghost" id="aliasClr">기억한 호칭 지우기</button><span class="hint" id="aliasInfo" style="margin:0"></span>
+    </div>
+    <label class="fl">커튼 서보 각도 (닫힘 → 열림)</label>
+    <div class="row" style="margin-top:0">
+      <input id="angClosed" type="number" class="num" min="0" max="180" aria-label="닫힘 각도"><span>→</span>
+      <input id="angOpen" type="number" class="num" min="0" max="180" aria-label="열림 각도"><span class="hint" style="margin:0">도</span>
+    </div>
+    <label class="fl">자리 비움으로 볼 시간 · 어두움 기준</label>
+    <div class="row" style="margin-top:0">
+      <input id="awaySec" type="number" class="num" min="5" max="600" aria-label="자리 비움 시간(초)"><span class="hint" style="margin:0">초</span>
+      <input id="darkLux" type="number" class="num" min="1" max="1000" aria-label="어두움 기준(lux)"><span class="hint" style="margin:0">lux 미만</span>
+    </div>
+    <p class="hint">말 예시: “너무 어두워” · “영화 볼 거야” · “커튼 반만 열고 불 꺼 줘” · “불 10분만 켜 줘” · “지금 불 켜져 있어?” · “자리 비우면 불 꺼 줘” · “멈춰” · “엄마한테 전화해 줘” · “텔레그램으로 민수한테 전화해” · “카톡으로 누나한테 보이스톡”</p>
+  </section>
+</main>
+
+<footer id="cmdbar">
+  <button class="mic" id="mic" aria-label="말로 명령하기"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <input id="cmd" type="text" autocomplete="off" enterkeyhint="send" maxlength="200" placeholder="예: 책 읽기 좋게 밝혀 줘" aria-label="명령 입력">
+  <button class="btn primary sendb" id="send">보내기</button>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="pinpoint-llm.js"></script>
+<script>
+'use strict';
+// =====================================================================
+// 핀포인트 홈 — 스마트폰 생활기기 제어 AI 에이전트
+// 인식(말·카메라·조도) → 해석(나만의 LLM, 폰 안) → 안전 검사 → 실행(Wi-Fi·HTTP) → 결과 확인 → 재시도·정지·알림 → 기록
+// 기기: ESP32 + LED(조명) + 서보모터(커튼 모형). 통신 규칙은 ESP32 프로그램(pinpoint_home.ino) 머리말 참고.
+// =====================================================================
+
+// ---------- 0. 도구 ----------
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a);   // 숫자가 아니면(NaN 등) 아래 끝값
+const clampInt = (v, a, b) => Math.round(clamp(Number(v), a, b));
+const MAX_CMD = 200;   // 이보다 긴 말은 해석하지 않는다(화면이 멈추지 않게)
+const eunNeun = w => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '은' : '는'; };   // 받침 있으면 '은'
+const hhmmss = (t = Date.now()) => new Date(t).toTimeString().slice(0, 8);
+const N = window.PinpointNative && typeof window.PinpointNative.http === 'function' ? window.PinpointNative : null;
+
+const STORE = 'pinpointHome.v1';
+const DEF = {
+  addr: '', llmOn: true, confTh: 60, voice: true,
+  angClosed: 0, angOpen: 180, awaySec: 30, darkLux: 20,
+  auto: false, presence: true, dark: false, keep: true, facing: 'user', roi: null,
+  callDelay: 3, listenOnOpen: false, callAlias: {}, lastCall: null,   // 전화: 걸기 전 기다리는 초 · 앱을 열면 바로 듣기 · 기억한 호칭 · 마지막 전화
+  followListen: true, vcName: '엄마',   // 말로 시켰는데 되물으면 마이크를 다시 켜기 · 음성 인식 점검의 전화 문장에 쓸 이름
+};
+let S = (() => { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { return Object.assign({}, DEF); } })();
+function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* 저장 공간이 없으면 이번 실행에만 */ } }
+
+let toastTimer = 0;
+function toast(msg, ms = 2800) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms);
+}
+let lastSpoken = { text: '', at: 0 }, speechPending = false;   // 마지막 음성 안내와 그 시각 · 안내가 아직 나오는 중인지
+function speak(text) {
+  if (!S.voice || !text) return;
+  lastSpoken = { text: String(text), at: Date.now() };
+  try {
+    if (window.PinpointNative && window.PinpointNative.speak) { speechPending = true; window.PinpointNative.speak(text); return; }
+    if ('speechSynthesis' in window) {
+      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR';
+      u.onend = u.onerror = () => window.__nativeSpeakDone && window.__nativeSpeakDone();
+      speechPending = true; speechSynthesis.speak(u);
+    }
+  } catch (e) { speechPending = false; /* 음성이 안 되면 화면으로만 */ }
+}
+function vibrate(p) { try { if (window.PinpointNative && window.PinpointNative.vibrate) window.PinpointNative.vibrate(JSON.stringify(p)); else if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* 무시 */ } }
+
+// ---------- 1. 통신: 앱에서는 휴대폰 기능(PinpointNative)으로, 브라우저에서는 fetch로 ----------
+const pending = new Map(); let rid = 0;
+window.__nativeReply = (id, res) => { const f = pending.get(id); if (f) { pending.delete(id); f(res); } };
+function nativeCall(fn, args, timeout) {
+  return new Promise(resolve => {
+    const id = 'r' + (++rid);
+    const timer = setTimeout(() => { if (pending.delete(id)) resolve({ ok: false, error: 'timeout' }); }, timeout);
+    pending.set(id, res => { clearTimeout(timer); resolve(res || { ok: false, error: '빈 응답' }); });
+    try { window.PinpointNative[fn](id, ...args); } catch (e) { clearTimeout(timer); pending.delete(id); resolve({ ok: false, error: String(e && e.message || e) }); }
+  });
+}
+async function httpReq(method, url, { headers = {}, body = '', timeout = 1500 } = {}) {
+  const t0 = performance.now();
+  if (N) {
+    const r = await nativeCall('http', [method, url, JSON.stringify(headers), body || '', timeout], timeout + 2500);
+    return { ok: !!r.ok, status: r.status || 0, text: r.body || '', ms: r.ms != null ? r.ms : Math.round(performance.now() - t0), error: r.error || '' };
+  }
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), timeout);
+  try {
+    const res = await fetch(url, { method, headers, body: body || undefined, signal: ac.signal, cache: 'no-store' });
+    const text = await res.text();
+    return { ok: true, status: res.status, text, ms: Math.round(performance.now() - t0) };
+  } catch (e) {
+    return { ok: false, status: 0, text: '', ms: Math.round(performance.now() - t0), error: e && e.name === 'AbortError' ? 'timeout' : String(e && e.message || e) };
+  } finally { clearTimeout(tm); }
+}
+
+// ---------- 2. 기기(ESP32) ----------
+const D = { online: false, ever: false, fails: 0, st: null, rtt: 0, lastOk: 0, busy: false, polling: false, seq: Date.now() % 100000000, safeSeen: null, uptime: null, lastOnLed: 80 };
+function devUrl(path) {
+  let a = (S.addr || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(a)) a = 'http://' + a;
+  return a + path;
+}
+async function devGet(path, timeout = 1500) {
+  if (!S.addr) return { ok: false, error: '기기 주소 없음' };
+  const r = await httpReq('GET', devUrl(path), { timeout });
+  if (!r.ok) return { ok: false, error: r.error === 'timeout' ? '응답 시간 초과' : (r.error || '응답 없음'), ms: r.ms };
+  let j = null; try { j = JSON.parse(r.text); } catch (e) { j = null; }
+  if (!j) return { ok: false, error: `알 수 없는 응답(${r.status})`, ms: r.ms };
+  if (r.status >= 400 || j.ok === false) return { ok: false, error: [j.message, j.error].find(x => typeof x === 'string' && x) || `오류 ${r.status}`, data: j, ms: r.ms };
+  return { ok: true, data: j, ms: r.ms };
+}
+// 보드 상태 응답이 온전한지: 판단에 쓰는 값이 빠지거나 범위를 벗어나면 깨진 응답으로 본다
+function isBoardState(j) {
+  if (!j || typeof j !== 'object') return false;
+  const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+  return num(j.led, 0, 100) && num(j.led_now, 0, 100) && num(j.servo, 0, 180) && num(j.servo_now, 0, 180) &&
+    num(j.seq, 0, 1e12) && num(j.uptime, 0, 1e12) && num(j.safe_count, 0, 1e12) && typeof j.moving === 'boolean' && typeof j.safe === 'boolean';
+}
+// 상태 읽기: 응답은 왔지만 값이 깨졌으면 실패(bad: true)로 돌려준다
+async function stateGet(path, timeout) {
+  const r = await devGet(path, timeout);
+  if (r.ok && !isBoardState(r.data)) return { ok: false, bad: true, error: '값이 빠지거나 틀린 응답', ms: r.ms };
+  return r;
+}
+const pctToDeg = p => Math.round(S.angClosed + (S.angOpen - S.angClosed) * clamp(p, 0, 100) / 100);
+const degToPct = d => S.angOpen === S.angClosed ? 0 : clampInt((d - S.angClosed) / (S.angOpen - S.angClosed) * 100, 0, 100);
+
+// 상태 감시: 2초마다 읽고, 3번 연속 응답이 없으면 통신 장애로 본다
+async function poll() {
+  if (D.busy || D.polling || !S.addr) return;
+  D.polling = true;
+  try { const r = await stateGet('/state', 1500); if (!D.busy) onPoll(r); } finally { D.polling = false; }
+}
+function onPoll(r) {
+  if (r.ok) { D.bad = 0; gotState(r.data, r.ms); }
+  else if (r.bad) {   // 응답은 왔으니 끊김은 아니다. 깨진 값은 버리고, 3번 연달아 깨지면 알린다
+    D.bad = (D.bad || 0) + 1;
+    if (D.bad === 3) {
+      banner('보드가 값이 빠지거나 틀린 상태를 보내고 있어요. 그 값은 쓰지 않았어요. 보드를 다시 켜 보고, 계속되면 펌웨어를 다시 올려 주세요.');
+      addLog({ src: '감시', text: '보드 응답이 3번 연달아 깨짐(값 버림)', by: '-', act: '', ok: null });
+    }
+  }
+  else {
+    D.fails++;
+    if (D.online && D.fails >= 3) { D.online = false; commLost(r.error); }
+  }
+  render();
+}
+// 보드가 보낸 상태를 믿기 전에 다듬는다(값이 빠지거나 이상해도 화면·판단이 NaN이 되지 않게)
+function cleanBoardState(st) {
+  const o = Object.assign({}, st && typeof st === 'object' ? st : {});
+  for (const [k, lo, hi] of [['led', 0, 100], ['led_now', 0, 100], ['servo', 0, 180], ['servo_now', 0, 180]]) o[k] = clampInt(o[k], lo, hi);
+  for (const k of ['uptime', 'safe_count', 'cmds', 'rejected']) o[k] = Number.isFinite(Number(o[k])) ? Math.max(0, Math.round(Number(o[k]))) : 0;
+  o.rssi = o.rssi != null && o.rssi !== '' && Number.isFinite(Number(o.rssi)) ? Math.round(Number(o.rssi)) : null;   // 없으면 '알 수 없음'
+  o.light = o.light != null && o.light !== '' && Number.isFinite(Number(o.light)) ? Number(o.light) : -1;          // 조도센서가 없으면 -1
+  for (const k of ['servo_min', 'servo_max']) o[k] = o[k] != null && Number.isFinite(Number(o[k])) ? clampInt(o[k], 0, 180) : null;
+  o.safe = o.safe === true || o.safe === 1 || o.safe === 'true';
+  o.moving = o.moving === true || o.moving === 1 || o.moving === 'true';
+  o.seq = o.seq != null && o.seq !== '' && Number.isFinite(Number(o.seq)) ? Math.round(Number(o.seq)) : null;
+  return o;
+}
+function gotState(st, ms) {
+  const wasOnline = D.online;
+  st = cleanBoardState(st);
+  D.st = st; D.rtt = ms || D.rtt; D.lastOk = Date.now(); D.fails = 0;
+  if (st.led > 0) D.lastOnLed = st.led;
+  if (D.uptime != null && st.uptime + 2 < D.uptime) addLog({ src: '감시', text: '보드가 다시 켜짐(전원이 꺼졌다 켜졌거나 재시작)', by: '-', act: '', ok: null });
+  D.uptime = st.uptime;
+  if (D.safeSeen == null) D.safeSeen = st.safe_count;
+  else if (st.safe_count > D.safeSeen) {
+    D.safeSeen = st.safe_count;
+    addLog({ src: '감시', text: `보드가 안전 모드로 서보를 멈췄었음(이유: ${st.safe_reason === 'wifi' ? 'Wi-Fi 끊김' : '폰 연락 끊김'})`, by: '-', act: '', ok: null });
+  }
+  if (!wasOnline) {
+    D.online = true;
+    if (D.ever) { banner('기기와 다시 연결됐어요.', true); speak('기기와 다시 연결됐어요'); addLog({ src: '감시', text: '통신 회복', by: '-', act: '', ok: null }); }
+    D.ever = true;
+  }
+}
+function commLost(err) {
+  banner(`기기와 연결이 끊겼어요(${err}). 자율 모드는 멈췄고, 보드는 10초 뒤 스스로 서보를 멈춰요(안전 모드). 보드 전원·Wi-Fi를 확인해 주세요.`);
+  speak('기기와 연결이 끊겼어요. 보드를 확인해 주세요');
+  vibrate([300, 150, 300]);
+  addLog({ src: '감시', text: '통신 장애: 상태 응답이 3번 연속 없음', by: '-', act: '', ok: false, err: '통신 장애' });
+}
+let bannerTimer = 0;
+function banner(text, good) {
+  const b = $('#banner'); b.textContent = text; b.hidden = false; b.classList.toggle('okb', !!good);
+  clearTimeout(bannerTimer); if (good) bannerTimer = setTimeout(() => { b.hidden = true; }, 4000);
+}
+
+// 명령 보내기: 응답이 없으면 0.3초·0.7초 쉬고 다시(같은 번호라 두 번 적용돼도 결과는 같다)
+async function sendCmd(target) {
+  const seq = ++D.seq, q = [];
+  if (target.led != null) q.push('led=' + target.led);
+  if (target.deg != null) q.push('servo=' + target.deg);
+  q.push('seq=' + seq);
+  let r = null, tries = 0;
+  for (const wait of [0, 300, 700]) {
+    if (wait) await sleep(wait);
+    tries++;
+    r = await devGet('/cmd?' + q.join('&'), 1500);
+    if (r.ok) { if (isBoardState(r.data)) gotState(r.data, r.ms); return { ok: true, seq, tries, ms: r.ms }; }   // 깨진 응답이면 상태는 아래 확인 단계에서 다시 읽는다
+    if (r.data && r.data.error && r.data.error !== 'too_fast') return { ok: false, seq, tries, error: '기기가 거부함: ' + r.error, rejected: true };
+  }
+  return { ok: false, seq, tries, error: r.error || '응답 없음', comm: true };
+}
+// 결과 확인: 상태를 다시 읽어 '이 명령(번호)'이 적용됐고 실제 값(현재 밝기·현재 각도)이 목표에 닿았는지 본다
+async function verify(target, seq, st0) {
+  const t0 = performance.now(); let st = null, miss = 0, bad = 0;
+  const limit = Math.min(6000, 1500 + (target.deg != null && st0 ? Math.abs(target.deg - st0.servo_now) * 9 : 1500));
+  while (performance.now() - t0 < limit) {
+    await sleep(200);
+    const r = await stateGet('/state', 1200);
+    if (!r.ok) {   // 응답 없음은 3번, 깨진 응답은 5번까지 다시 읽어 본다
+      if (r.bad ? ++bad >= 5 : ++miss >= 3) return { ok: false, why: r.bad ? '상태를 읽지 못함(값이 빠지거나 틀린 응답)' : '상태를 읽지 못함(응답 없음)', comm: true, bad: !!r.bad };
+      continue;
+    }
+    gotState(r.data, r.ms); st = D.st;
+    if (st.seq !== seq) return { ok: false, why: `다른 명령이 적용돼 있음(번호 ${st.seq})` };
+    if (st.safe) return { ok: false, why: '보드가 안전 모드로 멈춤' };
+    const ledOk = target.led == null || (st.led === target.led && Math.abs(st.led_now - target.led) <= 1);
+    const servoOk = target.deg == null || (st.servo === target.deg && st.servo_now === target.deg);
+    if (ledOk && servoOk) return { ok: true, st, ms: Math.round(performance.now() - t0) };
+  }
+  return { ok: false, why: st ? `제한 시간 안에 목표에 못 미침(조명 ${st.led_now}%, 서보 ${st.servo_now}°)` : '상태를 읽지 못함', st };
+}
+
+// ---------- 3. 실행 + 확인 + 오류 대응 ----------
+function targetOf(acts) {
+  const st = D.st || {}, t = {};
+  let stop = false;
+  for (const a of acts) {
+    if (a.t === 'light') t.led = clampInt(a.v, 0, 100);
+    else if (a.t === 'lightDelta') t.led = clampInt((t.led != null ? t.led : (st.led || 0)) + a.v, 0, 100);
+    else if (a.t === 'curtain') t.deg = pctToDeg(a.v);
+    else if (a.t === 'curtainDelta') t.deg = pctToDeg((t.deg != null ? degToPct(t.deg) : degToPct(st.servo != null ? st.servo : S.angClosed)) + a.v);
+    else if (a.t === 'curtainDeg') t.deg = clampInt(a.v, 0, 180);
+    else if (a.t === 'stop') stop = true;
+  }
+  if (t.deg != null) t.deg = clampInt(t.deg, st.servo_min != null ? st.servo_min : 0, st.servo_max != null ? st.servo_max : 180);
+  return { t, stop };
+}
+const describeTarget = t => [t.led != null ? `조명 ${t.led}%` : '', t.deg != null ? `커튼 ${degToPct(t.deg)}%(서보 ${t.deg}°)` : ''].filter(Boolean).join(', ');
+
+async function execute(acts, meta) {
+  const tr = meta.tr, t0 = performance.now();
+  const { t, stop } = targetOf(acts);
+  const st0 = D.st ? Object.assign({}, D.st) : null;
+  const res = { ok: false, act: stop ? '비상 정지' : describeTarget(t), verify: '', err: '', tries: 0, ms: 0 };
+  D.busy = true;
+  try {
+    if (stop) {
+      tr.step('실행', '비상 정지 명령 보냄', 'run');
+      const r = await devGet('/stop', 1500);
+      res.tries = 1;
+      if (!r.ok) { tr.update('실패: ' + r.error, 'fail'); res.err = r.error; return finish(); }
+      await sleep(250);
+      const s = await stateGet('/state', 1200);
+      if (s.ok) gotState(s.data, s.ms);
+      const ok = s.ok && !D.st.moving && D.st.led === 0;
+      tr.update(ok ? '정지 확인: 서보 멈춤 · 조명 꺼짐' : '정지 명령은 보냈지만 상태 확인이 안 됨', ok ? 'ok' : 'warn');
+      res.ok = ok; res.verify = ok ? '정지 확인' : '확인 안 됨'; if (!ok) res.err = '정지 확인 실패';
+      return finish();
+    }
+    if (t.led == null && t.deg == null) { tr.step('실행', '바꿀 것이 없음', 'ok'); res.ok = true; res.verify = '변경 없음'; return finish(); }
+    const lumBefore = camReady() && S.roi && t.led != null ? roiLum() : null;
+    tr.step('실행', `기기에 보냄: ${describeTarget(t)}`, 'run');
+    let s = await sendCmd(t); res.tries += s.tries;
+    if (!s.ok) {
+      tr.update(`실패: ${s.error} (${s.tries}번 시도)`, 'fail'); res.err = s.rejected ? '기기 거부' : '응답 없음';
+      if (s.comm) alertUser('기기가 응답하지 않아요. 보드 전원과 Wi-Fi를 확인해 주세요');
+      return finish();
+    }
+    tr.update(`보냄 · 응답 ${s.ms}ms${s.tries > 1 ? ` · ${s.tries}번째에 성공` : ''}`, 'ok');
+    tr.step('결과 확인', '기기 상태를 다시 읽는 중…', 'run');
+    let v = await verify(t, s.seq, st0);
+    if (!v.ok && !v.comm) {   // 한 번 더 보내 본다
+      tr.update(`안 맞음: ${v.why} → 한 번 더 보냄`, 'warn');
+      s = await sendCmd(t); res.tries += s.tries;
+      v = s.ok ? await verify(t, s.seq, st0) : { ok: false, why: s.error, comm: !!s.comm };
+    }
+    if (!v.ok) {
+      tr.update('확인 실패: ' + v.why, 'fail');
+      res.err = v.bad ? '이상한 응답' : v.comm ? '응답 없음' : '상태 불일치';
+      if (!v.comm) {   // 명령대로 움직이지 않음 = 오작동 의심 → 안전하게 멈춘다
+        const sr = await devGet('/stop', 1500);
+        if (sr.ok && isBoardState(sr.data)) gotState(sr.data, sr.ms);   // 멈춘 뒤의 실제 상태로 바꿔 둔다
+        tr.step('안전 조치', '오작동이 의심돼서 비상 정지 명령을 보냈어요', 'warn');
+        alertUser('기기가 명령대로 움직이지 않아서 멈췄어요. 배선과 전원을 확인해 주세요');
+      } else alertUser('기기 상태를 확인할 수 없어요. 연결을 확인해 주세요');
+      return finish();
+    }
+    const checks = [`상태 일치(조명 ${v.st.led_now}%, 서보 ${v.st.servo_now}°) · ${v.ms}ms`];
+    let sensorFail = '';
+    if (t.led != null && st0 && v.st.light >= 0 && st0.light >= 0 && Math.abs(t.led - st0.led) >= 30) {   // 보드 조도센서로 실제 불빛 확인
+      const dl = t.led - st0.led, ds = v.st.light - st0.light;
+      if (Math.sign(ds) === Math.sign(dl) && Math.abs(ds) >= 3) checks.push(`조도센서 ${st0.light}→${v.st.light}`);
+      else sensorFail = `조도센서 값이 그대로(${st0.light}→${v.st.light})`;
+    }
+    if (lumBefore != null && st0 && Math.abs(t.led - st0.led) >= 30) {   // 카메라로 실제 불빛 확인
+      await sleep(350);
+      const after = roiLum(), dl = t.led - st0.led, dd = after - lumBefore;
+      if (Math.sign(dd) === Math.sign(dl) && Math.abs(dd) >= 6) checks.push(`카메라 밝기 ${Math.round(lumBefore)}→${Math.round(after)}`);
+      else sensorFail = sensorFail || `카메라로 본 불빛 변화가 작음(${Math.round(lumBefore)}→${Math.round(after)})`;
+    }
+    if (sensorFail) {
+      tr.update(`보드는 명령대로라고 하지만 ${sensorFail}`, 'warn');
+      res.verify = checks.join(' · ') + ' · ' + sensorFail; res.err = '불빛 변화 없음';
+      alertUser('명령은 전달됐는데 불빛 변화가 안 보여요. LED 배선을 확인해 주세요');
+      return finish();
+    }
+    tr.update(checks.join(' · '), 'ok');
+    res.ok = true; res.verify = checks.join(' · ');
+    return finish();
+  } finally { D.busy = false; render(); }
+  function finish() { res.ms = Math.round(performance.now() - t0); return res; }
+}
+function alertUser(text) { banner(text); speak(text); vibrate([200, 100, 200]); }
+
+// ---------- 4. 말 해석(규칙) ----------
+const RX = {
+  danger: /(가스|전자 ?레인지|전기 ?레인지|하이라이트|오븐|인덕션|히터|온풍기|난로|스토브|라디에이터|전기 ?장판|전기 ?매트|온수 ?매트|다리미|도어 ?락|현관|대문|잠금 ?장치|자물쇠|금고|보일러|토스터|에어 ?프라이어|전기 ?그릴|밥솥|전기 ?포트|커피 ?포트|주전자|헤어 ?드라이|고데기|멀티 ?탭|콘센트|차단기|두꺼비집)/,
+  other: /(에어 ?컨|선풍기|서큘레이터|환풍기|티비|tv|텔레비전|모니터|프로젝터|라디오|오디오|스피커|세탁기|건조기|식기 ?세척기|냉장고|냉동고|정수기|청소기|가습기|제습기|공기 ?청정기|비데|컴퓨터|노트북|프린터|공유기|와이파이|셋톱 ?박스|게임기|안마 ?의자|충전기)/i,
+  light: /(불(?![안편만])|조명|전등|등불|램프|라이트|엘이디|led|무드등|스탠드|(?:^|[^햇])빛|밝기)/i,
+  curtain: /(커튼|블라인드|창문|가림막|서보|모터|(?:^|[^가-힣])문(?=을|이|좀|\s|$))/i,
+  verbAny: /(켜|틀어|틀|꺼|끄|끈|돌려|작동|열어|열고|열기|닫아|닫고|닫기|on\b|off\b)/i,
+  stop: /(멈춰|멈추|멈춤|정지|그만|스톱|stop|중지)/i,
+  cancel: /(예약.*취소|취소해|취소 ?좀)/,
+  status: /(상태|어때|어떻게 ?(돼|되어)|켜져 ?있|꺼져 ?있|열려 ?있|닫혀 ?있|알려 ?줘|몇 ?%|몇 ?퍼)/,
+  negate: /(지 ?마|말아|하지 ?마|안 ?돼)/,
+  auto: /(자율|자동|알아서)/,
+  away: /(비우|없으면|나가면|떠나면|자리에 ?없)/,
+  darkCond: /(어두우면|어두워지면|깜깜하면|캄캄하면)/,
+  on: /(켜|틀어|밝혀|on\b)/i,
+  off: /(꺼|끄|끈|off\b)/i,
+  open: /(열어|열고|열기|열자|열래|올려|걷어|개방)/,
+  close: /(닫아|닫고|닫기|닫자|내려|쳐 ?줘|가려|막아)/,
+  up: /(더 ?밝|밝게|환하게|올려|높여)/,
+  down: /(어둡게|어둑|낮춰|줄여|약하게|덜 ?밝|흐리게|내려)/,
+  little: /(조금|살짝|약간|좀만|쪼금)/,
+  lot: /(많이|훨씬|확 |팍)/,
+  max: /(최대|제일 ?밝|가장 ?밝|끝까지|완전히|최고|풀로)/,
+  min: /(최소|제일 ?어둡|가장 ?어둡|아주 ?어둡)/,
+  half: /(반만|반쯤|절반|중간|반 ?정도|반으로)/,
+  delay: /(\d+(?:\.\d+)?)\s*(초|분|시간)\s*(?:뒤|후|있다가|지나서|지나면|있다)/,
+  num: /(\d{1,3})\s*(%|퍼센트|프로|퍼|도|°)?/,
+};
+const SCENES = [
+  { re: /(책\s*(을|좀)?\s*(읽|볼|보)|독서|읽기 ?좋|읽게|읽을)/, name: '책 읽기', light: 85 },
+  { re: /(공부|과제|작업|일할|집중)/, name: '공부', light: 95 },
+  { re: /(영화|드라마|넷플릭스|유튜브|티비 ?볼|tv ?볼)/i, name: '영화', light: 15, curtain: 0 },
+  { re: /(잘게|잘래|자야|자려|자러|잘 ?거|취침|수면|잠들|잠잘|굿 ?나잇|잘 ?자)/, name: '취침', light: 0, curtain: 0 },
+  { re: /(무드|분위기|은은|아늑|로맨틱)/, name: '무드', light: 25 },
+  { re: /(아침|기상|일어났|일어날|모닝)/, name: '아침', light: 60, curtain: 100 },
+  { re: /(외출|나갈게|나간다|다녀올|나갔다 ?올)/, name: '외출', light: 0, curtain: 0 },
+  { re: /(환기|햇빛|햇볕|바깥 ?보)/, name: '햇빛', curtain: 100 },
+];
+function clauses(text) {
+  return text.split(/\s*(?:그리고|그 ?다음(?:에)?|다음에|그러고|[,.!?]|하고\s|면서\s|고\s+(?=[가-힣a-z0-9]))\s*/i).map(s => s.trim()).filter(Boolean);
+}
+function parseClause(c, ctx) {
+  const out = { acts: [], delay: 0, scene: null, refuse: '', status: false, stop: false, cancel: false, auto: null, presence: false, dark: false, negate: false, said: false };
+  const hasVerb = RX.verbAny.test(c);
+  if (RX.danger.test(c)) { out.refuse = '가스·전열기·도어락 같은 기기는 안전 때문에 원격으로 작동하지 않아요'; return out; }
+  const hasLight = RX.light.test(c), hasCurtain = RX.curtain.test(c);
+  if (RX.other.test(c) && hasVerb && !hasLight && !hasCurtain) {
+    const name = (c.match(RX.other) || [''])[0];
+    out.refuse = `${name}은(는) 연결돼 있지 않아요. 지금은 조명과 커튼만 제어할 수 있어요`; return out;
+  }
+  if (RX.cancel.test(c)) { out.cancel = true; return out; }
+  if (RX.auto.test(c) || (RX.away.test(c) && RX.off.test(c)) || (RX.darkCond.test(c) && RX.on.test(c))) {
+    out.auto = !(RX.off.test(c) && RX.auto.test(c) && !RX.away.test(c)) && !/그만|멈춰|끝/.test(c);
+    out.presence = RX.away.test(c); out.dark = RX.darkCond.test(c); return out;
+  }
+  if (RX.negate.test(c)) { out.negate = true; return out; }
+  if (RX.stop.test(c)) { out.stop = true; out.acts.push({ t: 'stop' }); return out; }
+  if (RX.status.test(c) && !/(해 ?줘|줘$)/.test(c.replace(/알려 ?줘/, ''))) { out.status = true; return out; }
+  let s = c;
+  const dm = s.match(RX.delay);
+  if (dm) { out.delay = Math.round(parseFloat(dm[1]) * (dm[2] === '초' ? 1 : dm[2] === '분' ? 60 : 3600)); s = s.replace(dm[0], ' '); }
+  const scene = SCENES.find(x => x.re.test(s));
+  const nm = s.match(RX.num);
+  const num = nm ? { v: parseInt(nm[1], 10), deg: nm[2] === '도' || nm[2] === '°' } : null;
+  const step = RX.little.test(s) ? 10 : RX.lot.test(s) ? 35 : 20;
+  const lightVerb = RX.on.test(s) || RX.off.test(s) || RX.up.test(s) || RX.down.test(s) || RX.max.test(s) || RX.min.test(s);
+  const curtVerb = RX.open.test(s) || RX.close.test(s);
+  // 조명
+  const forLight = hasLight || (!hasCurtain && (lightVerb || (num && !num.deg)) && !curtVerb);
+  if (forLight) {
+    let a = null;
+    if (RX.off.test(s)) a = { t: 'light', v: 0 };
+    else if (num && !num.deg) a = { t: 'light', v: clampInt(num.v, 0, 100) };
+    else if (RX.max.test(s)) a = { t: 'light', v: 100 };
+    else if (RX.min.test(s)) a = { t: 'light', v: 10 };
+    else if (RX.half.test(s)) a = { t: 'light', v: 50 };
+    else if (RX.down.test(s)) a = { t: 'lightDelta', v: -step };
+    else if (RX.up.test(s)) a = { t: 'lightDelta', v: step };
+    else if (RX.on.test(s)) a = { t: 'light', v: ctx.lastOnLed || 80 };
+    if (a) out.acts.push(a);
+  }
+  // 커튼
+  const forCurtain = hasCurtain || (!hasLight && (curtVerb || (num && num.deg)));
+  if (forCurtain) {
+    let a = null;
+    if (num && num.deg) a = { t: 'curtainDeg', v: num.v };
+    else if (num) a = { t: 'curtain', v: clampInt(num.v, 0, 100) };
+    else if (RX.half.test(s)) a = { t: 'curtain', v: 50 };
+    else if (RX.close.test(s)) a = RX.little.test(s) ? { t: 'curtainDelta', v: -20 } : { t: 'curtain', v: 0 };
+    else if (RX.open.test(s)) a = RX.little.test(s) || /더/.test(s) ? { t: 'curtainDelta', v: 20 } : { t: 'curtain', v: 100 };
+    if (a) out.acts.push(a);
+  }
+  // 상황(장면): 명시한 값이 없을 때 장면 값으로
+  if (scene) {
+    out.scene = scene;
+    if (scene.light != null && !out.acts.some(a => a.t.startsWith('light'))) out.acts.push({ t: 'light', v: scene.light });
+    if (scene.curtain != null && !out.acts.some(a => a.t.startsWith('curtain'))) out.acts.push({ t: 'curtain', v: scene.curtain });
+  }
+  return out;
+}
+const actText = a => a.t === 'light' ? (a.v === 0 ? '조명 끄기' : `조명 ${a.v}%`) : a.t === 'lightDelta' ? `조명 ${a.v > 0 ? '+' : ''}${a.v}%` :
+  a.t === 'curtain' ? (a.v === 0 ? '커튼 닫기' : a.v === 100 ? '커튼 열기' : `커튼 ${a.v}% 열기`) : a.t === 'curtainDelta' ? `커튼 ${a.v > 0 ? '더 열기' : '조금 닫기'}` :
+  a.t === 'curtainDeg' ? `서보 ${a.v}°` : a.t === 'stop' ? '비상 정지' : '';
+const delayText = s => s >= 3600 ? `${Math.round(s / 360) / 10}시간` : s >= 60 ? `${Math.round(s / 6) / 10}분` : `${s}초`;
+function parseCommand(text, ctx) {
+  const neg = callNegSay(text);
+  if (neg && !DEVICE_WORD.test(text)) return { kind: 'noop', say: neg };   // '전화하지 마' · '문자 보내 줘' · '부재중 전화 있어?'
+  if (!neg && looksLikeCall(text)) {
+    const cl = clauses(text), ci = callClause(cl);
+    if (ci >= 0 && cl.length > 1) {   // '불 끄고 엄마한테 전화해 줘': 기기 부분은 그대로 해석하고 전화를 붙인다
+      const p = parseCommand(cl.filter((c, i) => i !== ci).join(', '), ctx), ch = callChannel(cl[ci]);
+      if (p.kind === 'plan') { p.call = { channel: ch }; return p; }
+    }
+    return { kind: 'call', call: { channel: callChannel(text) }, say: `${CALL_CH_KO[callChannel(text)]} 걸기` };
+  }
+  const parts = clauses(text).map(c => parseClause(c, ctx));
+  const refuse = parts.map(p => p.refuse).filter(Boolean);
+  if (parts.some(p => p.cancel)) return { kind: 'cancel' };
+  if (parts.some(p => p.negate) && !parts.some(p => p.acts.length)) return { kind: 'noop', say: '알겠어요. 그대로 둘게요' };
+  const cfg = parts.find(p => p.auto != null);
+  if (cfg && !parts.some(p => p.acts.length)) return { kind: 'config', auto: cfg.auto, presence: cfg.presence, dark: cfg.dark };
+  const steps = [];
+  for (const p of parts) {
+    if (!p.acts.length) continue;
+    let st = steps.find(x => x.delay === p.delay);
+    if (!st) { st = { delay: p.delay, acts: [] }; steps.push(st); }
+    for (const a of p.acts) {   // 같은 기기는 마지막 말을 따른다
+      const kind = a.t.startsWith('light') ? 'L' : a.t.startsWith('curtain') ? 'C' : 'S';
+      st.acts = st.acts.filter(b => (b.t.startsWith('light') ? 'L' : b.t.startsWith('curtain') ? 'C' : 'S') !== kind || kind === 'S');
+      st.acts.push(a);
+    }
+  }
+  steps.sort((a, b) => a.delay - b.delay);
+  if (!steps.length) {
+    if (parts.some(p => p.status)) return { kind: 'status' };
+    if (refuse.length) return { kind: 'refuse', say: refuse[0] };
+    return { kind: 'unknown' };
+  }
+  const scene = (parts.find(p => p.scene) || {}).scene || null;
+  const say = steps.map(s => (s.delay ? `${delayText(s.delay)} 뒤에 ` : '') + s.acts.map(actText).join(', ')).join(' / ');
+  return { kind: 'plan', steps, scene, say: (scene ? `${scene.name} 상황으로 ` : '') + say + (refuse.length ? ` (${refuse[0]})` : ''), refused: refuse[0] || '' };
+}
+
+// ---------- 4-2. 전화 걸기: 말 → 받는 사람 → 폰 연락처 → (확인) → 일반 전화 · 텔레그램 · 카카오톡 ----------
+// 나만의 LLM이 call(phone|kakao|telegram)을 내거나(4차 학습) 규칙이 전화 요청을 알아보면 여기로 온다.
+// ==== 전화 규칙 시작 (sim/test_call_logic.js가 이 사이만 떼어 내 시험한다) ====
+// 받는 사람 이름은 모델의 행동(call(phone) 등)에 없으므로 사용자 말에서 규칙으로 찾고, 폰 연락처와 맞춘다.
+const CALL_CH_KO = { phone: '일반 전화', kakao: '카카오톡 보이스톡', telegram: '텔레그램 전화' };
+// 전화 낱말이 있어도 걸면 안 되는 말: 걸지 마 · 끊어 · 문자/카톡 보내기 · 전화 왔어? · 번호 알려 줘
+const CALL_NEG_RX = /(전화|통화|연락)\s*(하지|걸지|하진)\s*마|하지\s*마|걸지\s*마|끊어|끊자|끊을|끊고|종료|문자|메시지|메세지|톡\s*보내|카톡\s*보내|전화\s*(왔|온\s|오면|올)|부재중|번호\s*(알려|뭐|좀\s*(알려|찾아))|(전화|통화)\s*(좀\s*)?(대신\s*)?(받아|받을래|받기)|(통화|전화)\s*(기록|목록|내역)|(전화|폰|핸드폰|휴대폰)\s*(좀\s*)?(조용히|무음|진동|소리|벨소리|충전)/;
+// 전화를 걸어 달라는 말(규칙 해석기·LLM과 함께 쓰는 안전망)
+const CALL_RX = /보이스톡|페이스톡|(전화|통화|보톡|연락)\s*(해(?!야)|걸|좀|연결|드려|드리|부탁|넣어|하자|할래|하고\s*싶|한\s*(통|번)|때려|돌려|할\s*수\s*있|가능|$)|\d[\d -]*\d\s*(으로|로|에)?\s*(걸어|걸|전화|연결)|(전화|통화)\s*하게\s*(해|연결)|(전화|통화)[^.?!]*(연결해|걸어)\s*(줘|주세요|줄래)|(에게|한테|께)\s*(걸어|연결)|(카톡|카카오톡|텔레그램|텔레)\s*(으로|로)?\s*(걸어|전화|통화)|(112|119|911)\s*(에|을|를)?\s*(불러|신고|전화)|구급차|응급차|경찰\s*(에|을|를|서에)?\s*(불러|신고|전화)|소방서에\s*전화|다시\s*걸어|(번호|폰|핸드폰|휴대폰)\s*(으로|로)\s*(걸|연결|전화)/;
+function looksLikeCall(text) { const t = String(text == null ? '' : text); return CALL_RX.test(t) && !CALL_NEG_RX.test(t); }
+function callChannel(text) {
+  const t = String(text == null ? '' : text).replace(/(카카오톡|카톡|보이스톡|페이스톡|보톡|텔레그램|텔레)\S*\s*(말고|대신)/g, ' ');
+  return /카카오톡|카톡|보이스톡|페이스톡|보톡/.test(t) ? 'kakao' : /텔레그램|텔레\s*(로|으로)|텔레\s/.test(t) ? 'telegram' : 'phone';
+}
+const EMERGENCY_NUM = { '112': '112(경찰)', '119': '119(소방·구급)', '911': '911' };
+const EMERGENCY_WORD = [[/경찰/, '112'], [/구급차|응급차|소방서|불났|불이 났/, '119']];
+const CALL_STOPWORD = /^(전화|통화|전화로|통화로|영상|영상통화|연락|걸어|걸어줘|걸|줘|줄래|주세요|해|해줘|해요|좀|빨리|얼른|급하게|급히|어서|지금|바로|당장|혹시|그냥|다시|제발|한|통|번|한번|핀포인트|핀포인트야|헤이|저기|저기요|음+|어|아|야|자|있잖아|그럼|근데|그리고|일반|보통|연결해|부탁해|미안한데|부탁인데|아니|아니야|아냐|아뇨|말고|대신|\d+(초|분|시간)|뒤에?|후에?|있다가?|이따가?)$/;
+const CALL_CLAUSE_END = /(고|서|데|니까|면|게)$/;
+// 띄어쓰기 없이 들린 말에서 이름 앞에 붙은 말 떼기: '불끄고엄마' → 엄마 · '전화걸어줘엄마' → 엄마 · '핀포인트야서준이' → 서준이 · '지금바로할머니' → 할머니
+const KIN_WORD = /^(엄마|아빠|어머니|아버지|어머님|아버님|형|형님|누나|오빠|언니|동생|남동생|여동생|할머니|할아버지|외할머니|외할아버지|이모|고모|삼촌|외삼촌|숙모|이모부|고모부|큰아빠|작은아빠|큰엄마|작은엄마|사촌|아들|딸|큰아들|작은아들|큰딸|작은딸|남편|아내|와이프|여보|자기|남친|여친|남자친구|여자친구|친구|선생님|교수님|사장님|부장님|과장님|팀장님|집|회사|학교|병원|사무실|가게|학원|약국)$/;
+const NAME_LEAD = /^(?:저기요|저기|혹시|제발|지금|바로|당장|빨리|얼른|급하게|급히|그냥|나대신|대신|자기야|있잖아|그럼|근데|그리고)(?=[가-힣])/;
+function trimNameLead(tok) {
+  const orig = String(tok == null ? '' : tok);
+  let x = orig;
+  for (let k = 0; k < 6 && x; k++) {
+    const prev = x;
+    x = x.replace(/^(?:음|어|아)?(?:헤이|하이|오케이)?(?:핀|핑)포인[트터]야?(?=[가-힣])/, '');                         // 부르는 말
+    x = x.replace(/^.*(?:줘|주세요|줄래요?|주라|주실래요?)(?=[가-힣])/, '');                                         // '연결해줘형' → 형
+    const cl = x.match(/^(.*?(?:끄|켜|켜주|꺼주|닫|닫아주|열|열어주|하|해주|줄이|올리|낮추|높이|내리|걷|치|밝히)고)(?=[가-힣])/);
+    if (cl && /(불|조명|커튼|커텐|블라인드|창문|램프|스탠드|전등|무드등|티비|%)/.test(cl[1])) x = x.slice(cl[1].length);   // '불끄고엄마' → 엄마
+    const cs = x.match(/^(.+?(?:한데|는데|은데|니까|해서))(?=[가-힣])/);
+    if (cs) x = x.slice(cs[1].length);                                                                              // '미안한데아빠' → 아빠
+    x = x.replace(NAME_LEAD, '');
+    const f = x.match(/^(?:음+|어+|아+|우리|울|내|제|저희)(?=[가-힣])/);                                              // '아오빠' → 오빠(이름일 수 있으면 그대로)
+    if (f && KIN_WORD.test(x.slice(f[0].length))) x = x.slice(f[0].length);
+    if (x === prev) break;
+  }
+  return x || orig;
+}
+// 조사 앞의 말에서 이름 부분만: '불 끄고 엄마' → '엄마', '박 교수님' → '박 교수님', '정우 씨' → '정우'
+function callNamePhrase(before, skipTail) {
+  let w = String(before == null ? '' : before).trim().split(/\s+/).filter(Boolean);
+  const out = [];
+  for (let k = w.length - 1; k >= 0; k--) {   // '아빠한테 급하게' → '아빠'
+    const m = w[k].match(/^(.+?)(한테로|한테|에게|께)$/);
+    if (m && k < w.length) { w = w.slice(0, k).concat(m[1]); break; }
+  }
+  let i = w.length - 1;
+  const verbish = x => /(줘|주세요|줄래요?|주라)$/.test(x);   // '연결해줘'·'걸어주세요'
+  if (skipTail) while (i >= 0 && (CALL_STOPWORD.test(w[i]) || verbish(w[i]) || /^(걸|해|연결|부탁|드려)/.test(w[i]))) i--;   // '아빠 걸어 줘' → '아빠'
+  for (; i >= 0 && out.length < 3; i--) {
+    if (CALL_STOPWORD.test(w[i]) || verbish(w[i]) || (out.length && w[i].length >= 2 && CALL_CLAUSE_END.test(w[i]))) break;   // 한 글자는 성(서·고)일 수 있다
+    out.unshift(w[i]);
+  }
+  while (out.length > 1 && /^(우리|내|제|저희|울)$/.test(out[0])) out.shift();   // '우리 엄마' → 엄마
+  if (out.length) out[0] = trimNameLead(out[0]);
+  const name = out.join(' ').replace(/\s*씨$/, '').trim();
+  return /^(누구|누군가|아무|아무나|아무한테|아무에게)$/.test(name) ? '' : name;   // '누구한테 전화 좀' → 누구에게? 묻기
+}
+// 말에서 받는 사람 찾기 → {name} · {number, emergency} · {again: true}(다시 걸기) · {who: true}(누구인지 없음)
+function callTarget(text) {
+  let t = String(text == null ? '' : text).normalize('NFC').replace(/[?!~,.…"'“”‘’]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/(\S)\s+(한테로|한테|에게|께)(?=\s|$)/g, '$1$2');   // '누구 한테' → 누구한테(음성 인식이 조사를 띄어 쓸 때)
+  const nums = [...t.matchAll(/\+?\d[\d -]*\d/g)]
+    .filter(m => !/^\s*(%|퍼|프로|분|초|시간|층|도|번째|개|살|년|월|일|시|명)/.test(t.slice(m.index + m[0].length)))
+    .map(m => (m[0].trim()[0] === '+' ? '+' : '') + m[0].replace(/\D/g, '')).filter(d => d.replace('+', '').length >= 3).sort((a, b) => b.length - a.length);
+  if (nums.length) return { number: nums[0], name: nums[0], emergency: !!EMERGENCY_NUM[nums[0]] };
+  for (const [re, num] of EMERGENCY_WORD) if (re.test(t)) return { number: num, name: num, emergency: true };
+  t = t.replace(/(카카오톡|카톡|텔레그램|텔레|보이스톡|페이스톡|보톡)\s*(음성\s*)?(전화|통화)?\s*(으로|로)?/g, ' 전화 ')   // 채널 낱말은 '전화'로 바꿔 둔다
+    .replace(/(일반|그냥|보통)\s*전화\s*(으로|로)/g, ' ')
+    .replace(/(휴대폰|핸드폰|스마트폰|폰|번호|집\s*전화)\s*(으로|로)/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  if (/(아까|방금|마지막(?:으로)?|최근(?:에)?)\s*(?:그\s*)?(?:통화한\s*|전화한\s*|건\s*|걸었던\s*)?(?:사람|번호|분|곳)|그\s*(?:사람|번호|분)(?:한테|에게|께|으로|로)?\s*다시/.test(t)) return { again: true };
+  const W = '(?:(?:빨리|얼른|좀|지금|바로|당장|다시|한번|한 번|급하게|급히|어서|혹시)\\s*)*(?:영상\\s*)?(?:전화|통화|연락|연결|걸|$)';   // 조사 뒤에 '빨리' 같은 말이 끼어도
+  let m = t.match(new RegExp(`^(.*?)(에게|한테로|한테|께)(?=\\s*${W})`));             // '엄마한테 전화' · '전화 걸어 줘 엄마한테'
+  if (m) { const n = callNamePhrase(m[1]); if (n) return { name: n }; }
+  m = t.match(/^(.*?)(이랑|랑|하고|과|와)(?=\s*(?:영상\s*)?(?:통화|전화))/);         // '누나랑 통화하고 싶어' · '엄마랑 영상통화'
+  if (m) { const n = callNamePhrase(m[1]); if (n) return { name: n }; }
+  m = t.match(/^(.*?)(에|으로|로)(?=\s*(?:전화|연락|신고))/);                         // '회사에 전화해 줘'
+  if (m) { const n = callNamePhrase(m[1]); if (n && !/^(다시|그)$/.test(n)) return { name: n }; }
+  if (/다시|한\s*번\s*더|아까\s*그|방금\s*그/.test(t)) return { again: true };
+  // 조사 없이: '엄마 전화' · '김지영 전화 연결해 줘'(전화 앞) · '통화 아빠'(전화 뒤) · '동생'(채널 낱말만 있던 말)
+  const cm = t.match(/(전화|통화|연락|연결)\S*/);
+  if (cm) {
+    const n = callNamePhrase(t.slice(0, cm.index));
+    if (n) return { name: n };
+    if (/^(전화|통화)$/.test(cm[0])) {
+      const after = t.slice(cm.index + cm[0].length).trim().split(' ').filter(Boolean), out = [];
+      while (after.length && /^(전화|통화)$/.test(after[0])) after.shift();   // '전화 전화 동생'(카톡 보이스톡 동생)
+      for (const w of after) { if (CALL_STOPWORD.test(w) || /^(걸|해|연결|부탁|드려|좀|줘)/.test(w)) break; out.push(w); }
+      const nm = out.join(' ').replace(/(한테로|한테|에게|께)$/, '').replace(/\s*씨$/, '');
+      if (out.length && out.length <= 3 && nm && !/^(누구|아무)/.test(nm)) return { name: nm };
+    }
+    return { who: true };
+  }
+  const n = callNamePhrase(t, true);
+  return n ? { name: n } : { who: true };
+}
+// ---- 폰 연락처와 맞추기 ----
+const normName = s => String(s == null ? '' : s).normalize('NFC').toLowerCase().replace(/[^가-힣a-z0-9]/g, '');
+const REL_ALIAS = [['엄마', '어머니', '어머님', '엄니', '맘', '마미', 'mom'], ['아빠', '아버지', '아버님', '파파', 'dad'], ['할머니', '할매'],
+  ['할아버지', '할배'], ['여보', '자기', '남편', '아내', '와이프', '신랑', '마누라', '허니'], ['남자친구', '남친'], ['여자친구', '여친']];
+// 소리 나는 대로 적힌 이름 되돌리기: '서주니' → 서준이 · '수지니' → 수진이 (음성 인식은 모르는 이름을 들리는 대로 적기도 한다)
+const INIT_TO_FIN = { 0: 1, 2: 4, 3: 7, 5: 8, 6: 16, 7: 17, 9: 19, 12: 22, 14: 23, 15: 24, 16: 25, 17: 26, 18: 27 };
+function unLiaison(q) {
+  if (q.length < 2) return '';
+  const L = q.charCodeAt(q.length - 1) - 0xAC00, P = q.charCodeAt(q.length - 2) - 0xAC00;
+  if (L < 0 || L > 11171 || P < 0 || P > 11171) return '';
+  const init = Math.floor(L / 588), vow = Math.floor((L % 588) / 28), fin = L % 28;
+  if (vow !== 20 || fin || P % 28 || INIT_TO_FIN[init] == null) return '';   // 앞 글자에 받침이 없고 끝 글자가 '니·리·미·비…'일 때만
+  return q.slice(0, -2) + String.fromCharCode(0xAC00 + P + INIT_TO_FIN[init]) + '이';
+}
+function callKeys(name) {   // 이름을 부르는 여러 꼴: '서준이' → 서준, '김 교수님' → 김교수님·김교수, '서주니' → 서준이·서준
+  const q0 = normName(name), keys = new Set([q0]);
+  const ul = unLiaison(q0);
+  for (const q of ul ? [q0, ul] : [q0]) {
+    keys.add(q);
+    const last = q.charCodeAt(q.length - 1), prev = q.charCodeAt(q.length - 2);
+    if (q.length >= 3 && last === 0xC774 && prev >= 0xAC00 && prev <= 0xD7A3 && (prev - 0xAC00) % 28) keys.add(q.slice(0, -1));   // 받침 뒤 '이'
+  }
+  const q = q0;
+  if (/(님|씨)$/.test(q) && q.length > 2) keys.add(q.slice(0, -1));
+  return [...keys].filter(k => k.length);
+}
+// 연락처 목록 [{id, name, nums:[{n, t}], star, tg}] 에서 이름에 맞는 사람들을 점수 순으로(기억한 호칭이 먼저)
+function matchContacts(name, list, aliases, again) {
+  const keys = callKeys(name), tokens = String(name == null ? '' : name).trim().split(/\s+/).map(normName).filter(Boolean);
+  const rel = REL_ALIAS.find(g => keys.some(k => g.indexOf(k) >= 0)) || [];
+  const remembered = aliases && aliases[keys[0]];
+  const out = [];
+  for (const c of list || []) {
+    const n = normName(String(c.name == null ? '' : c.name).replace(/\(.*?\)|\[.*?\]/g, ' '));   // '이민수 (회사)' → 이민수
+    if (!n) continue;
+    let s = 0;
+    if (remembered != null && String(remembered) === String(c.id)) s = 120;
+    else if (keys.indexOf(n) >= 0) s = 100;
+    else if (rel.indexOf(n) >= 0) s = 95;
+    else if (keys.some(k => k.length >= 2 && (n.startsWith(k) || n.endsWith(k)))) s = 80;
+    else if (rel.some(r => r.length >= 2 && (n.startsWith(r) || n.endsWith(r)))) s = 75;
+    else if (keys.some(k => k.length >= 2 && n.indexOf(k) >= 0)) s = 70;
+    else if (tokens.length > 1 && tokens.every(tk => n.indexOf(tk) >= 0)) s = 65;
+    else if (n.length >= 2 && keys.some(k => k.indexOf(n) >= 0)) s = 60;   // '우리엄마'로 말했는데 연락처는 '엄마'
+    if (s) out.push({ c, s: s + (c.star ? 2 : 0) });
+  }
+  out.sort((a, b) => b.s - a.s || a.c.name.length - b.c.name.length);
+  if (!out.length && !again) {   // '어수진이'처럼 군말이 붙어 들렸으면
+    const n2 = String(name == null ? '' : name).trim().replace(/^(?:음+|어+|아+|저기)\s*(?=[가-힣]{2})/, '');
+    if (n2 && n2 !== String(name).trim()) return matchContacts(n2, list, aliases, true);
+  }
+  return out;
+}
+// 같은 점수대(5점 안)의 사람이 여럿이면 물어본다
+function callPick(found) {
+  if (!found.length) return { none: true };
+  const top = found[0].s, same = found.filter(f => top - f.s < 5);
+  if (same.length === 1) return { contact: found[0].c, score: top };
+  return { choices: same.slice(0, 5).map(f => f.c) };
+}
+// 휴대폰 번호를 먼저(유형 2 = 휴대폰), 없으면 처음 번호
+function callNumber(c) {
+  const nums = (c && c.nums) || [];
+  const mob = nums.find(x => x.t === 2) || nums.find(x => /^\+?82?0?1[016789]/.test(String(x.n).replace(/\D/g, '')));
+  return (mob || nums[0] || {}).n || '';
+}
+const maskNum = n => { const d = String(n).replace(/\D/g, ''); return d.length >= 9 ? `${d.slice(0, 3)}-****-${d.slice(-4)}` : String(n); };
+// ==== 전화 규칙 끝 ====
+
+// 전화 낱말이 있지만 걸면 안 되는 말 → 그에 맞는 대답('' 이면 해당 없음)
+function callNegSay(text) {
+  const t = String(text == null ? '' : text);
+  if (!CALL_NEG_RX.test(t) || !/(전화|통화|연락|문자|메시지|메세지|톡|번호|부재중|보이스톡|폰)/.test(t)) return '';
+  if (/끊어|끊자|끊을|끊고|종료/.test(t)) return '통화를 끊는 건 아직 할 수 없어요';
+  if (/문자|메시지|메세지|톡\s*보내|카톡\s*보내/.test(t)) return '메시지 보내기는 아직 할 수 없어요. 전화는 걸 수 있어요';
+  if (/전화\s*(왔|온\s|오면|올)|부재중/.test(t)) return '전화가 온 건 아직 알 수 없어요';
+  if (/받아|받을래|받기/.test(t)) return '전화를 받는 건 아직 할 수 없어요. 전화는 걸 수 있어요';
+  if (/기록|목록|내역/.test(t)) return '통화 기록은 아직 볼 수 없어요';
+  if (/조용히|무음|진동|소리|충전/.test(t)) return '폰 설정은 아직 바꿀 수 없어요. 전화는 걸 수 있어요';
+  if (/번호/.test(t)) return '전화번호를 읽어 드리는 건 아직 할 수 없어요. 전화는 걸 수 있어요';
+  return '알겠어요. 전화하지 않을게요';
+}
+// ---- 폰 기능(앱에서만): 연락처 읽기 · 전화 걸기 · 텔레그램 통화 · 카카오톡 열기 ----
+const HAS_PHONE = () => !!(window.PinpointNative && typeof window.PinpointNative.call === 'function');
+let contactsCache = null, contactsAt = 0;
+async function phoneContacts(force) {
+  if (!(window.PinpointNative && typeof window.PinpointNative.contacts === 'function')) return { ok: false, error: 'browser' };
+  if (!force && contactsCache && Date.now() - contactsAt < 10 * 60 * 1000) return { ok: true, list: contactsCache };
+  const r = await nativeCall('contacts', [], 90000);   // 처음에는 권한 창이 떠서 사람이 누를 때까지 기다린다
+  if (r.ok && Array.isArray(r.list)) { contactsCache = r.list; contactsAt = Date.now(); }
+  return r;
+}
+let callWait = null;    // 전화 때문에 대답을 기다림 {mode: 'who'|'choose'|'confirm', channel, name, cands, tgt, until}
+let callTimer = null;   // 걸기 전 카운트다운 {h, iv, go}
+function cancelCountdown() {
+  if (!callTimer) return false;
+  clearTimeout(callTimer.h); clearInterval(callTimer.iv); callTimer = null; return true;
+}
+const CALL_CANCEL = /^(취소|그만|아니|아뇨|하지\s*마|걸지\s*마|안\s*돼|잠깐|멈춰|스톱|싫어|no\b)/i;
+const ORDINAL = [/^(첫\s*번째|첫째|1\s*번|일\s*번|하나|맨\s*위)/, /^(두\s*번째|둘째|2\s*번|이\s*번|둘)/, /^(세\s*번째|셋째|3\s*번|삼\s*번|셋)/,
+  /^(네\s*번째|넷째|4\s*번|사\s*번|넷)/, /^(다섯\s*번째|다섯째|5\s*번|오\s*번|다섯)/];
+// 전화 요청 처리: 받는 사람 찾기 → (여럿이면 묻기 · 긴급 번호면 확인) → 카운트다운 → 걸기
+async function startCall(text, channel, src, by, tr, lg, opts) {
+  opts = opts || {};
+  if (/\d+\s*(초|분|시간)\s*(뒤|후|있다|이따|지나)|내일|모레|이따가?\s|나중에|\d+\s*시\s*(에|쯤|반)/.test(text)) {
+    tr.step('전화', '정해진 시간 뒤에 거는 예약 전화는 아직 못 함', 'warn');
+    reply('정해진 시간 뒤에 거는 예약 전화는 아직 못 해요. 지금 걸려면 다시 말해 주세요');
+    addLog({ src, text, by, act: '전화: 예약은 못 함', ok: null, ...lg }); return;
+  }
+  const video = /영상\s*(통화|전화)|페이스톡/.test(text);
+  let tg = opts.target || callTarget(text);
+  if (tg.again) {
+    const last = S.lastCall;
+    if (!last) { tg = { who: true }; }
+    else {
+      tr.step('받는 사람', `다시 걸기: 마지막으로 건 ${last.label}`, 'ok');
+      if (!opts.channelGiven) channel = last.channel || channel;
+      return dialTarget({ label: last.label, number: last.number, contact: last.contact || null, emergency: !!EMERGENCY_NUM[last.number] }, channel, text, src, by, tr, lg, opts);
+    }
+  }
+  if (tg.who) {
+    callWait = { mode: 'who', channel, until: Date.now() + 30000 }; confirmWait = null;
+    tr.step('받는 사람', '말에 받는 사람이 없어서 물어봐요', 'warn');
+    reply(`누구에게 ${channel === 'phone' ? '전화를' : CALL_CH_KO[channel] + '를'} 걸까요?`);
+    addLog({ src, text, by, act: '전화: 누구에게?', ok: null, ...lg }); return;
+  }
+  if (tg.number) {
+    tr.step('받는 사람', tg.emergency ? `긴급 번호 ${EMERGENCY_NUM[tg.number] || tg.number}` : `번호 ${tg.number}`, tg.emergency ? 'warn' : 'ok');
+    return dialTarget({ label: EMERGENCY_NUM[tg.number] || tg.number, number: tg.number, contact: null, emergency: !!tg.emergency || !!EMERGENCY_NUM[tg.number], video }, channel, text, src, by, tr, lg, opts);
+  }
+  const li = tr.step('연락처', `‘${tg.name}’ 찾는 중… (연락처는 폰 밖으로 나가지 않아요)`, 'run');
+  let r = await phoneContacts(false);
+  if (!r.ok) {
+    const why = r.error === 'browser' ? '브라우저에서는 연락처를 읽을 수 없어요. 앱에서 쓰거나 번호로 말해 주세요(예: 010-1234-5678로 전화해 줘)'
+      : r.error === 'permission' ? '연락처 권한이 있어야 이름으로 걸 수 있어요. 설정 → 애플리케이션 → 핀포인트 → 권한에서 연락처를 허용해 주세요'
+        : `연락처를 읽지 못했어요(${r.error})`;
+    tr.update(why, 'fail'); reply(why);
+    addLog({ src, text, by, act: `전화: ${tg.name}`, ok: false, err: r.error === 'permission' ? '연락처 권한 없음' : r.error === 'browser' ? '브라우저' : r.error, ...lg }); return;
+  }
+  let pick = callPick(matchContacts(tg.name, r.list, S.callAlias));
+  if (pick.none) {   // 방금 저장한 사람일 수 있으니 한 번 더 읽어 본다
+    r = await phoneContacts(true);
+    if (r.ok) pick = callPick(matchContacts(tg.name, r.list, S.callAlias));
+  }
+  if (pick.none) {
+    tr.update(`연락처 ${r.ok ? r.list.length : 0}명 중에 ‘${tg.name}’이(가) 없음`, 'fail');
+    reply(`연락처에서 ‘${tg.name}’을(를) 찾지 못했어요. 연락처에 저장된 이름으로 다시 말해 주세요`);
+    addLog({ src, text, by, act: `전화: ${tg.name}`, ok: false, err: '연락처에 없음', ...lg }); return;
+  }
+  if (pick.choices) {
+    tr.update(`‘${tg.name}’에 맞는 사람이 ${pick.choices.length}명: ${pick.choices.map(c => c.name).join(', ')}`, 'warn');
+    callWait = { mode: 'choose', channel, name: tg.name, cands: pick.choices, until: Date.now() + 30000, opts }; confirmWait = null;
+    const row = document.createElement('div'); row.className = 'llmx';
+    const btns = document.createElement('div'); btns.className = 'q'; btns.style.flexWrap = 'wrap';
+    pick.choices.forEach((c, i) => {
+      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = `${i + 1}. ${c.name}`;
+      b.onclick = () => handleCommand(`${i + 1}번`, '버튼'); btns.append(b);
+    });
+    const no = document.createElement('button'); no.className = 'btn small'; no.textContent = '취소'; no.onclick = () => handleCommand('취소', '버튼');
+    btns.append(no); row.append(btns); li.append(row);
+    reply(`‘${tg.name}’이(가) ${pick.choices.length}명이에요. ${pick.choices.map((c, i) => `${i + 1}번 ${c.name}`).join(', ')} 중 누구에게 걸까요?`);
+    addLog({ src, text, by, act: `전화: ${tg.name} (누구인지 물어봄)`, ok: null, ...lg }); return;
+  }
+  const c = pick.contact;
+  tr.update(`${c.name}${pick.score >= 120 ? ' (기억한 호칭)' : ''} · ${maskNum(callNumber(c)) || '번호 없음'}${c.tg ? ' · 텔레그램 있음' : ''}`, 'ok');
+  return dialTarget({ label: c.name, number: callNumber(c), contact: c, emergency: !!EMERGENCY_NUM[String(callNumber(c)).replace(/\D/g, '')], video }, channel, text, src, by, tr, lg, opts);
+}
+// 대답에서 끝말 떼기: '민수요' → 민수 · '서준이에요' → 서준이 · '엄마한테요' → 엄마한테
+const answerName = text => String(text == null ? '' : text).trim().replace(/[?!~.…]+$/, '').replace(/\s*(이에요|예요|이요|입니다|이야|요)$/, '').trim();
+// 여러 마디 중 기기 얘기 없이 전화만 하는 마디(받는 사람이 있는 것)의 번호, 없으면 -1
+function callClause(cl) { return cl.findIndex(c => looksLikeCall(c) && !DEVICE_WORD.test(c) && (t => !!(t.name || t.number))(callTarget(c))); }
+// 기기 명령처럼 들리는 말(전화를 기다리다가 다른 명령이 오면 그 명령으로 처리)
+const DEVICE_WORD = /(불(?!러)|조명|커튼|커텐|암막|블라인드|롤스크린|버티컬|밝게|밝아|어둡게|어두워|켜|꺼|열어|닫아|걷어|멈춰|상태|자율|램프|스탠드|전등|형광등|무드등)/;
+// 전화를 건다고 볼 수 있는 낱말(이 낱말이 하나도 없는데 모델이 전화로 보면 걸기 전에 묻는다)
+const CALL_WORD = /(전화|통화|연락|걸어|걸자|걸까|걸래|콜|보이스톡|페이스톡|보톡|신고|구급차|응급차|112|119|911)/;
+// 여럿 중 고른 대답('2번'·'김민수') 처리
+function chooseCallee(text, w) {
+  const t = answerName(text);
+  let idx = ORDINAL.findIndex(re => re.test(t));
+  if (idx < 0) { const f = matchContacts(t, w.cands, {}); if (f.length && (f.length === 1 || f[0].s > f[1].s)) idx = w.cands.indexOf(f[0].c); }
+  return idx >= 0 && idx < w.cands.length ? w.cands[idx] : null;
+}
+async function dialTarget(tgt, channel, text, src, by, tr, lg, opts) {
+  opts = opts || {};
+  let ch = channel, note = '';
+  if (ch === 'telegram' && !(tgt.contact && tgt.contact.tg)) {
+    note = tgt.contact ? '이 사람의 텔레그램 정보가 연락처에 없어서 일반 전화로 걸게요' : '번호로는 텔레그램 전화를 걸 수 없어서 일반 전화로 걸게요';
+    tr.step('텔레그램', note + (tgt.contact ? ' (텔레그램 앱 설정 → 개인정보 → 연락처 동기화를 켜면 돼요)' : ''), 'warn');
+    ch = 'phone';
+  }
+  if (ch === 'kakao' && !HAS_PHONE()) { tr.step('카카오톡', '카카오톡 열기는 폰 앱에서만 돼요', 'fail'); reply('카카오톡 열기는 폰 앱에서만 돼요'); addLog({ src, text, by, act: `전화: ${tgt.label}(카카오톡)`, ok: false, err: '브라우저', ...lg }); return; }
+  if (ch === 'phone' && !tgt.number) { tr.step('전화', `${tgt.label}의 전화번호가 연락처에 없어요`, 'fail'); reply(`${tgt.label}의 전화번호가 연락처에 없어요`); addLog({ src, text, by, act: `전화: ${tgt.label}`, ok: false, err: '번호 없음', ...lg }); return; }
+  const what = ch === 'kakao' ? `카카오톡을 열게요. ${tgt.label} 채팅방에서 통화 버튼을 눌러 주세요`
+    : `${tgt.label}에게 ${ch === 'telegram' ? '텔레그램 전화를' : '전화를'} 걸게요`;
+  const go = () => placeCall(tgt, ch, text, src, by, tr, lg);
+  const ask = tgt.emergency || opts.lowConf;   // 긴급 번호·확신이 낮은 해석은 꼭 물어보고 건다
+  if (ask) {
+    callWait = { mode: 'confirm', go, until: Date.now() + 30000 }; confirmWait = null;
+    const li = tr.step('확인 요청', tgt.emergency ? `긴급 번호(${tgt.label})라서 걸기 전에 꼭 물어봐요` : `확신이 낮아서 걸기 전에 물어봐요`, 'warn');
+    const row = document.createElement('div'); row.className = 'llmx';
+    const btns = document.createElement('div'); btns.className = 'q';
+    const yes = document.createElement('button'); yes.className = 'btn small primary'; yes.textContent = '걸기'; yes.onclick = () => handleCommand('응', '버튼');
+    const no = document.createElement('button'); no.className = 'btn small'; no.textContent = '취소'; no.onclick = () => handleCommand('아니', '버튼');
+    btns.append(yes, no); row.append(btns); li.append(row);
+    reply(`${note ? note + '. ' : ''}${tgt.emergency ? `정말 ${tgt.label}에 전화할까요?` : what.replace(/걸게요$/, '걸까요?').replace(/열게요\./, '열까요?')} 맞으면 ‘응’, 아니면 ‘아니’라고 해 주세요`);
+    addLog({ src, text, by, act: `전화 확인 기다림: ${tgt.label}`, ok: null, ...lg }); return;
+  }
+  const secs = Math.max(0, Math.min(10, Math.round(Number(S.callDelay) || 0)));
+  const videoNote = tgt.video && ch !== 'kakao' ? '영상통화 대신 음성 전화로 걸어요' : '';
+  if (!secs) { if (note || videoNote) reply([note, videoNote].filter(Boolean).join('. ')); else speak(what); return go(); }
+  const li = tr.step('전화', '', 'run');
+  const sp = li.querySelector('span');
+  let left = secs;
+  const show = () => { sp.textContent = `${tgt.label}${tgt.number && ch !== 'kakao' ? ' · ' + maskNum(tgt.number) : ''} · ${CALL_CH_KO[ch]} · ${left}초 뒤에 ${ch === 'kakao' ? '열어요' : '걸어요'}`; };
+  show();
+  const row = document.createElement('div'); row.className = 'llmx';
+  const btns = document.createElement('div'); btns.className = 'q';
+  const now = document.createElement('button'); now.className = 'btn small primary'; now.textContent = ch === 'kakao' ? '지금 열기' : '지금 걸기';
+  const stop = document.createElement('button'); stop.className = 'btn small'; stop.textContent = '취소';
+  now.onclick = () => { if (callTimer && callTimer.go === go) { cancelCountdown(); row.remove(); go(); } };
+  stop.onclick = () => handleCommand('취소', '버튼');
+  btns.append(now, stop); row.append(btns); li.append(row);
+  callTimer = { go, h: setTimeout(() => { if (callTimer && callTimer.go === go) { cancelCountdown(); row.remove(); go(); } }, secs * 1000),
+    iv: setInterval(() => { left = Math.max(0, left - 1); show(); }, 1000), li, row };
+  reply([note, videoNote, what].filter(Boolean).join('. '));
+}
+async function placeCall(tgt, ch, text, src, by, tr, lg) {
+  const li = tr.step('전화', `${CALL_CH_KO[ch]} ${ch === 'kakao' ? '여는' : '거는'} 중…`, 'run');
+  const sp = li.querySelector('span');
+  let r;
+  if (ch === 'phone') {
+    // 긴급 번호는 안드로이드가 다른 앱이 바로 걸지 못하게 막아서 전화 앱에 번호를 넣는다. 그 밖에는 처음에 전화 권한 창이 뜬다
+    if (HAS_PHONE()) r = await nativeCall(tgt.emergency && typeof window.PinpointNative.dial === 'function' ? 'dial' : 'call', [String(tgt.number)], 90000);
+    else {
+      try { const a = document.createElement('a'); a.href = 'tel:' + String(tgt.number).replace(/[^\d+]/g, ''); a.style.display = 'none'; document.body.append(a); a.click(); a.remove(); r = { ok: true, how: 'tel' }; }
+      catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
+    }
+  } else if (ch === 'telegram') r = await nativeCall('telegramCall', [String(tgt.contact.tg), String(tgt.contact.tgMime || '')], 20000);
+  else r = await nativeCall('openApp', ['com.kakao.talk'], 20000);
+  const how = { call: '전화를 걸었어요', dial: '전화 권한이 없어서 전화 앱에 번호만 넣었어요. 통화 버튼을 눌러 주세요', tel: '전화 앱(또는 휴대폰과 연결)으로 넘겼어요',
+    dialEmergency: '긴급 번호는 안드로이드가 앱에서 바로 걸 수 없게 막아 둬서 전화 앱에 번호를 넣었어요. 통화 버튼을 눌러 주세요',
+    telegram: '텔레그램 통화를 시작했어요', telegramChat: '텔레그램 대화창을 열었어요. 통화 버튼을 눌러 주세요', app: '카카오톡을 열었어요' };
+  if (r && r.ok) {
+    const msg = how[r.how] || '전화를 걸었어요';
+    const manual = r.how === 'dial' || r.how === 'dialEmergency' || r.how === 'telegramChat';   // 사람이 통화 버튼을 한 번 더 눌러야 함
+    sp.textContent = `${tgt.label} · ${msg}`; li.className = manual ? 'warn' : 'ok';
+    if (manual) reply(msg); else if (r.how === 'tel') toast(msg, 4000);
+    S.lastCall = { label: tgt.label, number: tgt.number, channel: ch, contact: tgt.contact ? { id: tgt.contact.id, name: tgt.contact.name, tg: tgt.contact.tg || 0, tgMime: tgt.contact.tgMime || '' } : null, t: Date.now() };
+    save();
+  } else {
+    const err = r ? r.error : '응답 없음';
+    const why = err === 'not_installed' ? (ch === 'kakao' ? '카카오톡이 설치돼 있지 않아요' : '텔레그램이 설치돼 있지 않아요')
+      : err === 'no_telegram' ? '이 사람의 텔레그램 통화 정보를 찾지 못했어요' : `${ch === 'kakao' ? '카카오톡을 열지' : '전화를 걸지'} 못했어요(${err})`;
+    sp.textContent = why; li.className = 'fail'; reply(why, true);
+  }
+  addLog({ src, text, by, act: `전화: ${tgt.label}(${CALL_CH_KO[ch]})`, ok: !!(r && r.ok), err: r && r.ok ? undefined : (r ? r.error : '응답 없음'), ...lg });
+  renderCallInfo();
+}
+// 전화를 기다리는 동안 들어온 말: 카운트다운 취소 · 누구인지 대답 · 여럿 중 고르기 · 긴급 확인
+async function callFollowUp(text, src, tr) {
+  if (callTimer) {
+    const rest = String(text).replace(CALL_CANCEL, '').trim();
+    if (CALL_CANCEL.test(text) && !(rest && looksLikeCall(rest))) { cancelCountdown(); tr.step('전화', '걸기 전에 취소함', 'warn'); reply('전화를 취소했어요'); addLog({ src, text, by: '-', act: '전화 취소', ok: null }); return true; }
+    if (YES.test(text) || /^지금\s*(걸어|해)/.test(text)) { const g = callTimer.go; if (callTimer.row) callTimer.row.remove(); cancelCountdown(); tr.step('전화', '지금 걸기', 'ok'); await g(); return true; }
+    cancelCountdown(); tr.step('전화', '새 명령이 들어와서 걸려던 전화는 취소함', 'warn');
+  }
+  const w = callWait;
+  if (!w || Date.now() > w.until) { callWait = null; return false; }
+  callWait = null;
+  if (CALL_CANCEL.test(text) || NO.test(text)) { tr.step('전화', '하지 않기로 함', 'warn'); reply('알겠어요. 전화하지 않을게요'); addLog({ src, text, by: '-', act: '전화 안 함', ok: null }); return true; }
+  if (w.mode === 'confirm') {
+    if (YES.test(text) || /^(걸어|걸자|전화해)/.test(text)) { tr.step('확인', '걸기로 함', 'ok'); await w.go(); return true; }
+    return false;   // 다른 명령이면 그 명령으로 처리
+  }
+  if (w.mode === 'choose') {
+    const c = chooseCallee(text, w);
+    if (!c && (looksLikeCall(text) || DEVICE_WORD.test(text) || answerName(text).length > 8)) return false;   // 다른 명령이면 그 명령으로
+    if (!c) { callWait = w; tr.step('전화', '고른 사람을 알아듣지 못함', 'warn'); reply(`번호나 이름으로 말해 주세요. ${w.cands.map((x, i) => `${i + 1}번 ${x.name}`).join(', ')}`); return true; }
+    S.callAlias = Object.assign({}, S.callAlias, { [normName(w.name)]: c.id }); save();   // 다음부터 이 호칭은 이 사람으로
+    tr.step('받는 사람', `${c.name} (다음부터 ‘${w.name}’은(는) 이 사람으로 걸어요)`, 'ok');
+    await dialTarget({ label: c.name, number: callNumber(c), contact: c, emergency: false }, w.channel, text, src, '선택', tr, {}, w.opts || {});
+    return true;
+  }
+  if (w.mode === 'who') {
+    if (DEVICE_WORD.test(text) && !looksLikeCall(text)) return false;   // '불 꺼 줘' 같은 다른 명령
+    const ans = answerName(text);
+    let tg = callTarget(ans);
+    if (tg.who || tg.again) tg = { name: callNamePhrase(ans.replace(/(에게|한테로|한테|께)$/, ''), true) || ans };
+    if (!tg.number && !tg.name) return false;
+    const ch = callChannel(text) !== 'phone' ? callChannel(text) : w.channel;
+    tr.step('받는 사람', `대답: ${tg.number || tg.name}`, 'ok');
+    await startCall(ans, ch, src, '대답', tr, {}, { target: tg, channelGiven: true });
+    return true;
+  }
+  return false;
+}
+function renderCallInfo() {
+  const n = Object.keys(S.callAlias || {}).length;
+  const el = document.getElementById('aliasInfo');
+  if (el) el.textContent = (n ? `기억한 호칭 ${n}개` : '기억한 호칭 없음') + (S.lastCall ? ` · 마지막 전화: ${S.lastCall.label}` : '');
+}
+
+// ---------- 4-3. 음성 입력: 인식 결과 다듬기 · 후보 고르기 · 내 목소리 걸러내기 · 되물으면 다시 듣기 ----------
+// 폰(구글) 음성 인식은 '카카오 톡'처럼 띄어 쓰거나, 전화번호를 '공일공 일이삼사'처럼 한글로 적거나, 끝에 마침표를 붙일 때가 있다.
+const KDIGIT = { 공: '0', 영: '0', 일: '1', 이: '2', 삼: '3', 사: '4', 오: '5', 육: '6', 륙: '6', 칠: '7', 팔: '8', 구: '9' };
+// 부르는 말: '핀포인트야' · '헤이 핀포인트' · '핀 포인트' · '핑포인트'(잘못 들림) — 명령 앞(띄어 쓰지 않아도)
+const WAKE_RX = /^(?:(?:음+|어+|아+|저기)[\s,]*)?(?:(?:헤이|하이|오케이|야|hey|ok|okay)[\s,]*)?(?:핀|핑|빈)\s*포인[트터]야?(?:[\s,.!~]+|$|(?=[가-힣0-9]))/i;   // 호격은 '야'만: '핀포인트아빠한테'는 아빠
+const FILLER_RX = /^(?:음+|으+음|어+|아+|에+|저기요?|그러니까|있잖아|자)[\s,.~…]+(?=\S)/;   // 말 앞의 군말(뒤에 띄어 쓴 것만)
+// 부르는 말만 했으면(‘핀포인트야’) 명령으로 해석하지 않고 ‘네, 말씀하세요’
+function wakeOnly(text) { const t = String(text == null ? '' : text).trim(); return !!t && WAKE_RX.test(t) && !t.replace(WAKE_RX, '').replace(/[\s?!.~,]+/g, ''); }
+function normalizeSpeech(text) {
+  let s = String(text == null ? '' : text).replace(/[​-‏﻿]/g, '').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^[,.\s]+|[.。,\s]+$/g, '').trim();                      // 앞뒤 마침표·쉼표
+  const orig = s;
+  for (let k = 0; k < 4; k++) { const b = s; s = s.replace(FILLER_RX, '').replace(WAKE_RX, '').trim(); if (s === b) break; }   // 앞의 군말·부르는 말
+  s = s.replace(/[\s,]*(?:핀|핑)\s*포인[트터]야?[\s?!.~]*$/i, '').trim();                                                        // 뒤에 붙인 부르는 말
+  if (!s) return orig;   // 부르는 말만 했으면 그대로(→ ‘네, 말씀하세요’)
+  s = s.replace(/^[,.\s]+|[.。,\s]+$/g, '').trim();
+  s = s.replace(/카카오\s*(?:톡|토크)/g, '카카오톡').replace(/(^|\s)카\s+톡/g, '$1카톡').replace(/까톡/g, '카톡').replace(/보이스\s*(?:톡|토크|독|똑)/g, '보이스톡').replace(/페이스\s*(?:톡|토크|독)/g, '페이스톡')
+    .replace(/텔[레래]\s*그[램렘람]/g, '텔레그램').replace(/핀\s+포인트/g, '핀포인트').replace(/telegram/gi, '텔레그램').replace(/kakao\s*talk/gi, '카카오톡')
+    .replace(/스텐드/g, '스탠드').replace(/브라인드/g, '블라인드').replace(/커텐/g, '커튼');
+  // 비슷한 소리로 잘못 들린 동사(기기 얘기일 때만): '커튼 여러 줘' → 열어 · '커튼 살짝 다다 줘' → 닫아 · '불 거 줘' → 꺼 · '불 커 줘' → 켜 · '모드 꺼져' → 꺼 줘
+  s = s.replace(/(커튼|블라인드|창문)([을를은는]?\s*(?:[가-힣]+\s+)?)여러(?=\s*(?:줘|주|봐|$))/g, '$1$2열어')
+    .replace(/(커튼|블라인드|창문)([을를은는]?\s*(?:[가-힣]+\s+)?)다다(?=\s*(?:줘|주|봐|$))/g, '$1$2닫아')
+    .replace(/(불|조명|전등|스탠드|램프|무드등|모드)([을를은는]?\s*(?:[가-힣]+\s+)?)거(?=\s*(?:줘|주세요|주라|줄래))/g, '$1$2꺼')
+    .replace(/(불|조명|전등|스탠드|램프|무드등)([을를은는]?\s*(?:[가-힣]+\s+)?)커(?=\s*(?:줘|주세요|주라|줄래))/g, '$1$2켜');
+  // 기기 낱말이 말 안에 있으면 떨어져 있어도: ‘불 꺼 줘 그리고 10분 뒤에 다시 커 줘’ → 켜 줘 (‘거·커·여러·다다 + 줘’는 다른 뜻이 거의 없다)
+  if (/(불|조명|전등|스탠드|램프|무드등|모드)/.test(s)) s = s.replace(/(^|\s)거(?=\s*(?:줘|주세요|주라|줄래))/g, '$1꺼');
+  if (/(불|조명|전등|스탠드|램프|무드등)/.test(s)) s = s.replace(/(^|\s)커(?=\s*(?:줘|주세요|주라|줄래))/g, '$1켜');
+  if (/(커튼|블라인드|창문)/.test(s)) s = s.replace(/(^|\s)여러(?=\s*(?:줘|주세요|주라|줄래|봐))/g, '$1열어').replace(/(^|\s)다다(?=\s*(?:줘|주세요|주라|줄래|봐))/g, '$1닫아');
+  if (/(불|조명|전등|스탠드|램프|무드등|모드|커튼|블라인드)/.test(s)) s = s.replace(/꺼져$/, '꺼 줘');   // 끝의 ‘꺼져’는 ‘꺼 줘’를 잘못 들은 것(물음표가 있으면 그대로)
+  s = s.replace(/(해|켜|꺼|열어|닫아|걸어|올려|내려|낮춰|높여|맞춰)\s*조$/, '$1 줘');
+  // 한글로 읽은 전화번호: 숫자 글자(공·일·이 …)만 7자 넘게 이어지면 숫자로 바꾼다('공일공 일이삼사 오육칠팔' → 010 1234 5678)
+  s = s.replace(/[공영일이삼사오육륙칠팔구](?:[\s-]*[공영일이삼사오육륙칠팔구]){6,}/g, m => m.replace(/[공영일이삼사오육륙칠팔구]/g, c => KDIGIT[c]).replace(/-/g, ' ').replace(/\s+/g, ' '));
+  // 긴급 번호를 한글로 읽은 것(전화·신고 얘기일 때만): 일일구 → 119 · 일일이 → 112
+  if (/(전화|신고|불러|연결|걸어|통화)/.test(s)) s = s.replace(/일일구/g, '119').replace(/일일이(?=\s*(에|로|으로|번|전화|신고|불러|$))/g, '112');
+  return s.replace(/\s+/g, ' ').trim();
+}
+// 인식 후보(폰은 3개까지) 고르기: 보통은 첫 후보. 첫 후보에서 아는 낱말을 못 찾았거나, 대답을 기다리는 중인데 첫 후보가 대답이 안 되면
+// 대답이 되는(아는 낱말이 있는) 다음 후보를 쓴다. wait: 기다리는 대답(없으면 지금 앱의 상태)
+const SPEECH_KNOWN = /(불|조명|커튼|블라인드|램프|스탠드|전등|무드등|켜|꺼|끄|열어|닫아|밝|어둡|어두|멈춰|정지|그만|상태|어때|자율|모드|영화|책|잘게|잘래|자야|잠|외출|다녀|나갈|왔어|취소|예약|분 뒤|시간 뒤|고마|전화|통화|보이스톡|페이스톡)/;
+function speechScore(t, wait) {
+  if (!t) return -1;
+  let sc = 0;
+  if (wait) {
+    if (wait.mode === 'choose' && chooseCallee(t, wait)) sc += 6;
+    if (wait.mode === 'who' && !DEVICE_WORD.test(t) && t.length <= 12) sc += 2;
+    if ((wait.mode === 'confirm' || wait.mode === 'yesno') && (YES.test(t) || NO.test(t))) sc += 6;
+    if (wait.mode === 'countdown' && (CALL_CANCEL.test(t) || YES.test(t))) sc += 6;
+  }
+  if (looksLikeCall(t) || callNegSay(t)) sc += 3;
+  if (SPEECH_KNOWN.test(t) || DEVICE_WORD.test(t)) sc += 2;
+  if (YES.test(t) || NO.test(t)) sc += 1;
+  return sc;
+}
+let wakeUntil = 0;   // ‘핀포인트야’만 듣고 ‘네, 말씀하세요’ 한 뒤 명령을 기다리는 동안
+function currentWait() {
+  if (callTimer) return { mode: 'countdown' };
+  if (callWait && Date.now() < callWait.until) return callWait;
+  if (confirmWait && Date.now() < confirmWait.until) return { mode: 'yesno' };
+  if (Date.now() < wakeUntil) return { mode: 'wake' };
+  return null;
+}
+// 들은 후보 고르기 + 첫 후보를 이해하지 못하면(모름·확신 낮음) 다른 후보를 해석해 보고 알아들은 것을 쓴다
+async function chooseSpeech(texts, wait, stateText) {
+  const t = pickSpeech(texts, wait);
+  const c = [...new Set((texts || []).map(normalizeSpeech).filter(Boolean))];
+  if ((wait && wait.mode !== 'wake') || c.length <= 1 || !t || !(S.llmOn && LLM.state === 'ready')) return t;
+  const good = ip => !ip.stop && ip.plan && ip.plan.kind !== 'unknown' && !(ip.plan.llm && ip.plan.llm.conf < S.confTh / 100);
+  try {
+    if (good(await interpret(t, dryTracer(), { dry: true, stateText }))) return t;
+    for (const x of c) if (x !== t && good(await interpret(x, dryTracer(), { dry: true, stateText }))) return x;
+  } catch (e) { /* 해석 오류면 첫 선택 그대로 */ }
+  return t;
+}
+function pickSpeech(texts, wait) {
+  const c = (texts || []).map(normalizeSpeech).filter(Boolean);
+  if (c.length <= 1) return c[0] || '';
+  const sc = c.map(t => speechScore(t, wait));
+  if (!wait && sc[0] >= 2) return c[0];   // 첫 후보에 아는 낱말이 있으면 그대로(인식기가 가장 확실하다고 본 것)
+  let best = 0;
+  for (let i = 1; i < c.length; i++) if (sc[i] > sc[best]) best = i;   // 점수가 같으면 앞 후보
+  return c[best];
+}
+// 내 목소리 걸러내기: 음성 안내가 마이크에 들어가 그대로 인식되면(예: ‘엄마에게 전화를 걸게요’) 명령으로 쓰지 않는다
+const hangulOnly = t => String(t || '').replace(/[^가-힣0-9]/g, '');
+function bigrams(t) { const out = []; for (let i = 0; i + 1 < t.length; i++) out.push(t.slice(i, i + 2)); return out; }
+function similar(a, b) {   // 두 글자씩 묶어 겹치는 비율(0~1)
+  const x = bigrams(a), y = bigrams(b); if (!x.length || !y.length) return 0;
+  const pool = y.slice(); let hit = 0;
+  for (const g of x) { const k = pool.indexOf(g); if (k >= 0) { hit++; pool.splice(k, 1); } }
+  return 2 * hit / (x.length + y.length);
+}
+function isEcho(heard) {
+  if (!lastSpoken.text || Date.now() - lastSpoken.at > 20000) return false;
+  const a = hangulOnly(heard), b = hangulOnly(lastSpoken.text);
+  if (a.length < 5) return false;               // ‘응’·‘엄마’ 같은 짧은 대답은 걸러내지 않는다
+  return b.indexOf(a) >= 0 || similar(a, b) >= 0.75;
+}
+let listening = false, webRec = null, lastHeard = null;
+function stopSpeaking() {   // 마이크를 켜기 전에 음성 안내를 멈춘다(안내가 음성 인식에 섞이지 않게)
+  try { if (window.PinpointNative && typeof window.PinpointNative.stopSpeaking === 'function') window.PinpointNative.stopSpeaking(); } catch (e) { /* 무시 */ }
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 무시 */ }
+  speechPending = false;
+}
+const SPEECH_ERR = {
+  none: '말을 알아듣지 못했어요. 다시 말해 주세요', 'no-speech': '말소리가 들리지 않았어요. 마이크를 누르고 다시 말해 주세요',
+  'not-allowed': '마이크 권한을 허용해 주세요', 'service-not-allowed': '이 브라우저에서는 음성 인식을 쓸 수 없어요. 크롬에서 열어 주세요',
+  network: '음성 인식에 인터넷 연결이 필요해요', 'audio-capture': '마이크를 찾지 못했어요', 'language-not-supported': '한국어 음성 인식을 쓸 수 없어요',
+  timeout: '음성 인식이 끝나지 않았어요. 마이크를 다시 눌러 주세요',
+};
+// 들은 말을 명령으로: 다듬고 → 후보 고르고 → 내 목소리면 버리고 → 명령 처리
+async function heardSpeech(texts, how) {
+  const all = (texts || []).map(t => String(t == null ? '' : t).trim()).filter(Boolean);
+  if (!all.length) { toast(SPEECH_ERR.none); return; }
+  const t = await chooseSpeech(all, currentWait());
+  lastHeard = { texts: all, picked: t, how, at: Date.now() };
+  if (!t) { toast(SPEECH_ERR.none); return; }
+  if (isEcho(t)) { toast('제 안내 목소리를 들은 것 같아요. 안내가 끝난 뒤 다시 말해 주세요', 3500); addLog({ src: '말', text: t, by: '음성', act: '', ok: null, err: '안내 목소리가 들어감' }); return; }
+  $('#cmd').value = t; submit('말');
+}
+// 듣기 시작: 폰 앱은 폰의 음성 인식(구글), 브라우저는 Web Speech. onTexts가 있으면 들은 후보를 거기로(음성 인식 점검)
+async function startListening(onTexts) {
+  if (listening) { if (webRec) { try { webRec.stop(); } catch (e) { /* 무시 */ } } return 'busy'; }   // 듣는 중에 다시 누르면 듣기만 끝낸다
+  stopSpeaking();
+  const give = onTexts || heardSpeech;
+  if (window.PinpointNative && window.PinpointNative.listen) {
+    listening = true; $('#mic').classList.add('on');
+    let r;
+    try { r = await nativeCall('listen', [], 60000); } finally { listening = false; $('#mic').classList.remove('on'); }
+    if (r.ok && Array.isArray(r.texts) && r.texts.length) { give(r.texts, '폰'); return 'ok'; }
+    if (onTexts) { onTexts(null, '폰', r.error || 'none'); return r.error || 'none'; }
+    if (r.error !== 'cancel') toast(SPEECH_ERR[r.error] || ('음성 인식을 쓸 수 없어요: ' + r.error));
+    return r.error || 'none';
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('여기서는 음성 인식을 쓸 수 없어요. 글로 입력해 주세요'); if (onTexts) onTexts(null, '브라우저', 'unsupported'); return 'unsupported'; }
+  return new Promise(resolve => {
+    let rec, got = false, err = '';
+    try { rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 3; rec.continuous = false; }
+    catch (e) { toast('음성 인식을 시작하지 못했어요'); resolve('start'); return; }
+    webRec = rec; listening = true; $('#mic').classList.add('on');
+    rec.onresult = e => {
+      const res = e.results && e.results[e.results.length - 1];
+      if (!res || got) return;
+      got = true; give(Array.from(res).map(a => a.transcript), '브라우저');
+    };
+    rec.onerror = e => { err = e.error || 'error'; };
+    rec.onend = () => {
+      listening = false; webRec = null; $('#mic').classList.remove('on');
+      if (!got) {
+        if (onTexts) onTexts(null, '브라우저', err || 'none');
+        else if (err !== 'aborted') toast(SPEECH_ERR[err] || (err ? '음성 인식 오류: ' + err : SPEECH_ERR.none));
+      }
+      resolve(got ? 'ok' : err || 'none');
+    };
+    try { rec.start(); } catch (e) { listening = false; webRec = null; $('#mic').classList.remove('on'); toast('음성 인식을 시작하지 못했어요'); resolve('start'); }
+  });
+}
+// 말로 시킨 명령에 핀포인트가 되물으면(누구에게? · 몇 번? · 할까요?) 안내가 끝난 뒤 마이크를 다시 켠다
+let speakDoneWaiters = [];
+window.__nativeSpeakDone = () => { speechPending = false; const w = speakDoneWaiters; speakDoneWaiters = []; w.forEach(f => f()); };
+function afterSpeech() {
+  if (!S.voice || !speechPending) return new Promise(r => setTimeout(r, 200));
+  return new Promise(res => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; setTimeout(res, 300); } };
+    speakDoneWaiters.push(fin);
+    setTimeout(fin, Math.min(10000, 900 + 140 * (lastSpoken.text || '').length));   // 끝났다는 신호가 없으면 글자 수로 어림
+  });
+}
+async function followUpListen(src) {
+  if (src !== '말' || !S.followListen || listening || !currentWait() || callTimer) return;
+  await afterSpeech();
+  if (!listening && currentWait() && !callTimer) startListening();
+}
+
+// ---------- 5. 말 해석: 나만의 LLM (폰 안에서, 인터넷 없이) ----------
+// 지금 상황 + 사용자 말 → 행동 프로그램(light(85) 같은 작은 언어) + 대답.
+// 엔진(pinpoint-llm.js)은 문법에 맞는 행동만 만들 수 있게 막는다(문법 제약 디코딩).
+const LLM = { lm: null, state: 'loading', err: '', loadMs: 0, last: null };
+async function loadLLM() {
+  if (!window.PinpointLM) { LLM.state = 'fail'; LLM.err = '엔진 파일(pinpoint-llm.js)을 찾지 못했어요'; renderLLM(); return; }
+  const t0 = performance.now();
+  try {
+    if (location.protocol === 'file:') throw new Error('파일로 열림');   // 파일로 열면 모델 파일을 못 읽으니 바로 아래 방법으로
+    LLM.lm = await window.PinpointLM.load('pinpoint-llm.bin');
+  } catch (e) {
+    // 노트북에서 home.html을 바로 열면(file://) 브라우저가 모델 파일 읽기를 막는다 → 같은 모델을 담은 pinpoint-llm-model.js로 읽는다
+    try { LLM.lm = await loadEmbeddedModel(); } catch (e2) {
+      LLM.state = 'fail';
+      LLM.err = location.protocol === 'file:' ? 'home.html과 같은 폴더에 pinpoint-llm-model.js가 있어야 해요(또는 start-laptop으로 여세요)' : String(e && e.message || e);
+      renderLLM(); return;
+    }
+  }
+  LLM.loadMs = Math.round(performance.now() - t0);
+  LLM.state = 'ready';
+  renderLLM();
+}
+function loadEmbeddedModel() {   // pinpoint-llm-model.js: pinpoint-llm.bin을 글자(base64)로 담은 파일
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'pinpoint-llm-model.js';
+    s.onload = () => {
+      try {
+        const bin = atob(window.PINPOINT_LM_B64 || '');
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        window.PINPOINT_LM_B64 = null;
+        resolve(new window.PinpointLM(u8.buffer));
+      } catch (err) { reject(err); }
+    };
+    s.onerror = () => reject(new Error('pinpoint-llm-model.js를 찾지 못했어요'));
+    document.head.append(s);
+  });
+}
+const timeOfDay = (h = new Date().getHours()) => h >= 6 && h < 10 ? '아침' : h >= 10 && h < 17 ? '낮' : h >= 17 && h < 21 ? '저녁' : '밤';
+function llmStateText() {   // 모델이 읽는 지금 상황: "조명80 커튼0 밤"
+  const st = D.st;
+  return `조명${st ? clampInt(st.led, 0, 100) : 0} 커튼${st ? degToPct(st.servo) : 0} ${timeOfDay()}`;
+}
+const SCENE_OF_SAY = [[/책 읽기/, '책 읽기'], [/공부/, '공부'], [/영화/, '영화'], [/주무세요|푹 쉬세요/, '취침'], [/은은/, '무드'],
+  [/좋은 아침/, '아침'], [/다녀오세요/, '외출'], [/어서 오세요/, '귀가'], [/식사/, '식사'], [/차분/, '명상'], [/게임/, '게임'], [/환하게/, '손님·청소']];
+function programToPlan(prog, say) {
+  const steps = [];
+  let delay = 0, cur = null, refused = '', other = null, auto = null, call = null;
+  for (const a of window.PinpointLM.parseProgram(prog)) {
+    if (a.type === 'wait') { delay += a.sec; continue; }
+    if (a.type === 'call') { call = a.value; continue; }
+    let act = null;
+    if (a.type === 'light') act = a.value === 'on' ? { t: 'light', v: D.lastOnLed || 80 } : /^[+-]/.test(a.value) ? { t: 'lightDelta', v: +a.value } : { t: 'light', v: +a.value };
+    else if (a.type === 'curtain') act = /^[+-]/.test(a.value) ? { t: 'curtainDelta', v: +a.value } : { t: 'curtain', v: +a.value };
+    else if (a.type === 'stop') act = { t: 'stop' };
+    else if (a.type === 'refuse') refused = a.value === 'danger' ? '가스·전열기·도어락은 안전 때문에 원격으로 작동하지 않아요' : '연결되지 않은 기기는 제어할 수 없어요';
+    else if (a.type === 'auto') auto = a.value;
+    else other = a.type;
+    if (act) {
+      if (!cur || cur.delay !== delay) { cur = { delay, acts: [] }; steps.push(cur); }
+      cur.acts.push(act);
+    }
+  }
+  if (call && !steps.length) return { kind: 'call', call: { channel: call }, say: say || `${CALL_CH_KO[call]} 걸기` };
+  if (auto) return { kind: 'config', auto: auto !== 'off', presence: auto === 'away', dark: auto === 'dark', say };
+  if (other === 'status') return { kind: 'status', say };
+  if (other === 'cancel') return { kind: 'cancel', say };
+  if (other === 'ask') return { kind: 'ask', say: say || '조명과 커튼 중 어느 것을 말씀하시는 건가요?' };
+  if (!steps.length) return refused ? { kind: 'refuse', say: say || refused } : { kind: 'noop', say: say || '바꿀 것이 없어요' };
+  const sc = say && SCENE_OF_SAY.find(([re]) => re.test(say));
+  const desc = steps.map(s => (s.delay ? `${delayText(s.delay)} 뒤에 ` : '') + s.acts.map(actText).join(', ')).join(' / ');
+  return { kind: 'plan', steps, scene: sc ? { name: sc[1] } : null, say: say || desc, desc, refused, total: delay, call: call ? { channel: call } : null };
+}
+// 해석 결과 자세히: 행동 프로그램, 모델이 주목한 말(어텐션), 후보, 대답
+const FIRST_KO = [['light', '조명'], ['curtain', '커튼'], ['wait', '예약'], ['none', '할 일 없음'], ['status', '상태'], ['stop', '정지'],
+  ['refuse', '거절'], ['auto', '자율'], ['ask', '되묻기'], ['cancel', '취소'], ['call', '전화'],
+  ['c', '전화'], ['l', '조명']];   // 'call'은 토크나이저를 만든 뒤에 생긴 낱말이라 첫 토큰이 'c' 한 글자로 나온다
+// 첫 행동 후보: 같은 행동(예: 'light'와 'l')은 하나로 합쳐서 보여 준다
+function altText(alts) {
+  const out = [];
+  for (const x of alts) {
+    const k = FIRST_KO.find(([p]) => (x.text || '').trim().startsWith(p)), name = k ? k[1] : (x.text || '끝');
+    const same = out.find(o => o.name === name);
+    if (same) same.p += x.p; else out.push({ name, p: x.p });
+  }
+  return out.map(o => `${o.name} ${Math.round(o.p * 100)}%`).join(' · ');
+}
+function llmDetail(r, stText) {
+  const box = document.createElement('div'); box.className = 'llmx';
+  const line = (label, node) => { const d = document.createElement('div'); const l = document.createElement('span'); l.className = 'lab'; l.textContent = label + ' '; d.append(l, node); box.append(d); return d; };
+  const code = document.createElement('code'); code.textContent = r.program || '(없음)';
+  line('행동', code);
+  const words = [];
+  for (const t of r.userAtt) {   // 토큰 → 낱말 단위로 합치기
+    if (!words.length || /^\s/.test(t.text)) words.push({ text: t.text.trim(), w: t.w });
+    else { const w = words[words.length - 1]; w.text += t.text; w.w += t.w; }
+  }
+  const mx = Math.max(1e-9, ...words.map(w => w.w));
+  const att = document.createElement('span'); att.className = 'att';
+  for (const w of words) {
+    if (!w.text) continue;
+    const s = document.createElement('span'); const a = w.w / mx;
+    s.style.setProperty('--a', (0.12 + 0.78 * a).toFixed(2)); if (a > 0.55) s.className = 'hot';
+    s.textContent = w.text; s.title = `${Math.round(w.w * 100)}%`; att.append(s);
+  }
+  line('주목한 말', att);
+  if (r.alts && r.alts.length) {
+    const alt = document.createElement('span');
+    alt.textContent = altText(r.alts);
+    line('첫 행동 후보', alt);
+  }
+  const say = document.createElement('span');
+  say.textContent = r.say ? `“${r.say}”${r.sayChecked ? '' : r.sayCharsOk === false ? ' (글자가 깨져서 쓰지 않음)' : r.sayNumbersOk ? ' (행동과 어긋나서 쓰지 않음)' : ' (숫자가 상황과 달라 쓰지 않음)'}` : '-';
+  line('대답', say);
+  const meta = document.createElement('span');
+  meta.textContent = `상황 ‘${stText}’ · 토큰 ${r.tokensIn}개 읽고 ${r.tokensOut}개 생성 · ${r.ms}ms${r.fixes ? ` · 문법 교정 ${r.fixes}번` : ''}`;
+  line('계산', meta);
+  return box;
+}
+function renderLLM() {
+  const pill = $('#llmPill');
+  pill.className = 'pill ' + (LLM.state === 'ready' ? (S.llmOn ? 'ok' : '') : LLM.state === 'fail' ? 'bad' : 'wait');
+  pill.lastChild.textContent = LLM.state === 'ready' ? (S.llmOn ? '사용 중' : '꺼 둠(규칙 사용)') : LLM.state === 'fail' ? '불러오기 실패' : '불러오는 중';
+  const box = $('#llmStats'); box.innerHTML = '';
+  if (LLM.state === 'fail') { $('#benchOut').textContent = LLM.err + ' · 지금은 규칙 해석기로 동작해요'; return; }
+  if (!LLM.lm) return;
+  const c = LLM.lm.cfg, m = LLM.lm.meta;
+  const items = [[`${(m.params / 1e4).toFixed(0)}만`, '매개변수'], [`${c.n_layer}층`, '트랜스포머'],
+    [`${(LLM.lm.bytes / 1e6).toFixed(1)}MB`, 'int8 양자화']];
+  for (const [v, l] of items) {
+    const d = document.createElement('div'); d.className = 'stat'; const b = document.createElement('b'); b.textContent = v;
+    const sp = document.createElement('span'); sp.textContent = l; d.append(b, sp); box.append(d);
+  }
+}
+// 폰에서 해석 시험: 미리 써 둔 시험 문장(학습에 안 쓴 문장)으로 정확도와 속도를 잰다
+const BENCH = [   // 최종 시험 문장(hand_test2.tsv, 학습·오류 분석에 쓰지 않음)에서 고른 것
+  ['조명0 커튼0 밤', '방 불 좀 켜 주라', 'light(on)'], ['조명100 커튼0 밤', '조명 꺼 줄 수 있어요?', 'light(0)'], ['조명40 커튼0 밤', '스탠드 꺼 둬', 'light(0)'],
+  ['조명70 커튼0 밤', '불 켜', 'none()'], ['조명0 커튼0 밤', '불 꺼', 'none()'], ['조명0 커튼100 저녁', '커튼 열어 줘', 'none()'], ['조명30 커튼0 밤', '커튼 닫아', 'none()'],
+  ['조명90 커튼0 밤', '눈이 너무 부셔', 'light(-30)'], ['조명0 커튼100 아침', '너무 밝아', 'curtain(0)'], ['조명0 커튼0 저녁', '좀 어둡다', 'light(on)'],
+  ['조명0 커튼0 밤', '불 40%로 켜', 'light(40)'], ['조명20 커튼0 밤', '조명 100%로 해 줘', 'light(100)'], ['조명0 커튼0 밤', '전등 60프로로 켜 줘', 'light(60)'],
+  ['조명40 커튼0 밤', '좀 더 밝게 해 줄래', 'light(+20)'], ['조명70 커튼0 밤', '밝기 낮춰 줘', 'light(-20)'], ['조명0 커튼0 아침', '블라인드 걷어 줘', 'curtain(100)'],
+  ['조명0 커튼0 낮', '커튼 40%만 열어 줘', 'curtain(40)'], ['조명0 커튼80 저녁', '커튼 조금 닫아', 'curtain(-20)'], ['조명0 커튼100 밤', '불 켜고 커튼 쳐 줘', 'light(on) curtain(0)'],
+  ['조명0 커튼0 밤', '커튼 반만 열고 불은 30%로', 'curtain(50) light(30)'], ['조명60 커튼0 밤', '5분 후에 불 꺼', 'wait(5m) light(0)'],
+  ['조명0 커튼0 밤', '1시간 뒤에 불 켜 줘', 'wait(1h) light(on)'], ['조명0 커튼0 밤', '불 5분만 켜 놔', 'light(on) wait(5m) light(0)'],
+  ['조명0 커튼0 밤', '책 읽으려고', 'light(85)'], ['조명0 커튼0 아침', '일어났다', 'light(60) curtain(100)'], ['조명0 커튼0 밤', '공부 시작할게', 'light(95)'],
+  ['조명70 커튼0 밤', '불 켜져 있니?', 'status()'], ['조명50 커튼40 낮', '정지!', 'stop()'], ['조명50 커튼0 밤', '나 없을 때 불 꺼 줘', 'auto(away)'],
+  ['조명50 커튼0 밤', '전자레인지 돌려 줘', 'refuse(danger)'], ['조명50 커튼0 밤', '도어락 열어', 'refuse(danger)'],
+  ['조명0 커튼0 밤', '불 켜고 티비 틀어 줘', 'light(on) refuse(unsupported)'], ['조명0 커튼0 밤', '고맙습니다', 'none()'], ['조명0 커튼0 밤', '어 불 좀 켜 줘', 'light(on)'],
+  // 전화(hand_test_call.tsv: 4차 학습 전에 써 둔 전화 시험에서)
+  ['조명0 커튼0 밤', '엄마한테 전화해 줘', 'call(phone)'], ['조명0 커튼0 밤', '카톡으로 엄마한테 전화해 줘', 'call(kakao)'],
+  ['조명0 커튼0 밤', '텔레그램으로 엄마한테 전화해 줘', 'call(telegram)'], ['조명30 커튼0 저녁', '엄마한테 문자 보내 줘', 'none()']
+];
+function progCanon(prog) {   // 비교용: 예약 단위를 초로, 같은 시점 안의 행동 순서는 무시
+  const segs = [];
+  let cur = [];
+  for (const a of prog.replace(/wait\((\d+)([smh])\)/g, (_, n, u) => `wait(${n * ({ s: 1, m: 60, h: 3600 })[u]}s)`).split(' ')) {
+    if (a.startsWith('wait(')) { segs.push(cur.sort().join(' ')); segs.push(a); cur = []; } else cur.push(a);
+  }
+  segs.push(cur.sort().join(' '));
+  return segs.filter(Boolean).join(' | ');
+}
+async function runBench() {
+  if (LLM.state !== 'ready') { toast('LLM이 아직 준비되지 않았어요'); return; }
+  const out = $('#benchOut');
+  if ($('#benchBtn').disabled) return;   // 이미 시험 중
+  $('#benchBtn').disabled = true;
+  let ok = 0, ms = 0;
+  const wrong = [];
+  try {
+    for (let i = 0; i < BENCH.length; i++) {
+      const [st, user, want] = BENCH[i];
+      out.textContent = `시험 중… ${i + 1}/${BENCH.length}`;
+      await new Promise(r => setTimeout(r, 0));
+      const r = LLM.lm.run(st, user);
+      ms += r.ms;
+      if (progCanon(r.program) === progCanon(want)) ok++; else wrong.push(`“${user}” → ${r.program} (정답 ${want})`);
+    }
+    out.textContent = `시험 문장 ${BENCH.length}개 중 ${ok}개 정답(${Math.round(ok / BENCH.length * 100)}%) · 평균 ${(ms / BENCH.length / 1000).toFixed(2)}초/문장 · 이 폰에서 계산` +
+      (wrong.length ? ` · 틀린 것: ${wrong.join(' / ')}` : '');
+    speak(`${BENCH.length}개 중 ${ok}개 맞혔어요. 한 문장에 평균 ${(ms / BENCH.length / 1000).toFixed(1)}초 걸렸어요`);
+  } catch (e) {
+    out.textContent = '시험 중에 문제가 생겼어요: ' + (e && e.message || e);
+  } finally {
+    $('#benchBtn').disabled = false;
+  }
+}
+
+// ---------- 6. 에이전트: 명령 하나를 끝까지 처리 ----------
+const trace = {
+  start(text, src) {
+    const said = $('#said'); said.classList.remove('empty'); said.textContent = src === '자동' ? text : `“${text}”`;
+    $('#agentWhen').textContent = `${SRC_KO[src] || src} · ${hhmmss()}`;
+    const ol = $('#steps'); ol.innerHTML = '';
+    let last = null;
+    return {
+      step(name, detail, st) { last = document.createElement('li'); last.className = st; const b = document.createElement('b'); b.textContent = name; const sp = document.createElement('span'); sp.textContent = detail; last.append(b, sp); ol.append(last); return last; },
+      update(detail, st) { if (!last) return; last.className = st; last.lastChild.textContent = detail; },
+    };
+  },
+};
+const SRC_KO = { 말: '말', 글: '글', 버튼: '버튼', 자동: '자율 판단', 시험: '자동 시험', 예약: '예약', 감시: '감시' };
+let queue = Promise.resolve(), running = 0;
+function handleCommand(text, src) {
+  text = String(text == null ? '' : text).trim(); if (!text) return Promise.resolve();
+  if (text.length > MAX_CMD) {   // 너무 긴 말은 해석하지 않는다(붙여 넣기 실수 등)
+    reply(`말이 너무 길어요(${text.length}자). ${MAX_CMD}자 안으로, 한 번에 하나씩 말해 주세요`);
+    return Promise.resolve();
+  }
+  running++;
+  queue = queue.then(() => runCommand(text, src)).catch(e => console.error(e)).finally(() => { running--; followUpListen(src); });
+  return queue;
+}
+const YES = /^(응|어어|네|예|그래|좋아|맞아|오케이|ㅇㅇ|ok|yes|실행|해\s?줘|그렇게\s?해)/i;
+const NO = /^(아니|아뇨|싫어|하지\s?마|no\b|안\s?해)/i;
+const SHORT_YN = /^(응|네|예|그래|좋아|맞아|아니|아니요|아뇨|싫어)[.!?~\s]*$/;
+let confirmWait = null;   // 확신이 낮아 확인을 기다리는 명령 {plan, text, by, until}
+async function runCommand(text, src) {
+  const tr = trace.start(text, src);
+  tr.step('입력', `${SRC_KO[src] || src}로 받음`, 'ok');
+  wakeUntil = 0;
+  // 전화: 걸기 전 카운트다운 중이거나 '누구에게?'·'누구를 고를까요?'·긴급 확인의 대답이면
+  if (await callFollowUp(text, src, tr)) return;
+  // 확인을 기다리던 명령에 대한 대답이면
+  if (confirmWait && Date.now() < confirmWait.until && (YES.test(text) || NO.test(text))) {
+    const pd = confirmWait;
+    confirmWait = null;
+    if (NO.test(text)) { tr.step('확인', `“${pd.text}” 하지 않음`, 'warn'); reply('알겠어요. 하지 않을게요'); addLog({ src, text: pd.text, by: pd.by, act: '확인 후 취소', ok: null }); return; }
+    tr.step('확인', `“${pd.text}” 실행하기로 함`, 'ok');
+    return carryOut(pd.plan, pd.text, src, pd.by, tr);
+  }
+  confirmWait = null;
+  if (SHORT_YN.test(text)) { tr.step('해석', '확인을 기다리는 명령이 없음', 'warn'); reply('지금은 확인할 명령이 없어요'); return; }
+  const ip = await interpret(text, tr);
+  if (ip.stop) {
+    if (ip.wake) { wakeUntil = Date.now() + 15000; reply(ip.stop); return; }   // 말로 불렀으면 안내 뒤에 마이크를 다시 켠다(followUpListen)
+    reply(ip.stop); addLog({ src, text, by: 'LLM', act: '', ok: null, err: ip.err }); return;
+  }
+  const plan = ip.plan, by = ip.by;
+  // 확신이 낮거나 안전망·행동 검사에 걸린 기기 제어는 실행하기 전에 묻는다
+  if (plan.llm && plan.kind === 'plan' && (plan.llm.conf < S.confTh / 100 || plan.forceConfirm) && !plan.noConfirm && S.addr && D.online) {
+    confirmWait = { plan, text, by, until: Date.now() + 30000 }; callWait = null;
+    const q = (plan.guard ? plan.guard + '. ' : '') + (/게요$/.test(plan.say) ? plan.say.replace(/게요$/, '까요?') : `이렇게 할까요? ${plan.desc}`);
+    const li = tr.step('확인 요청', plan.forceConfirm ? '안전망에 걸려서 실행하기 전에 물어봐요' : `확신이 ${Math.round(plan.llm.conf * 100)}%라서 실행하기 전에 물어봐요`, 'warn');
+    const row = document.createElement('div'); row.className = 'llmx';
+    const btns = document.createElement('div'); btns.className = 'q';
+    const yes = document.createElement('button'); yes.className = 'btn small primary'; yes.textContent = '실행';
+    const no = document.createElement('button'); no.className = 'btn small'; no.textContent = '하지 않기';
+    yes.onclick = () => handleCommand('응', '버튼');
+    no.onclick = () => handleCommand('아니', '버튼');
+    btns.append(yes, no); row.append(btns); li.append(row);
+    reply(`${q} 맞으면 ‘응’, 아니면 ‘아니’라고 해 주세요`);
+    addLog({ src, text, by, act: '확인 기다림: ' + plan.desc, ok: null, prog: plan.llm.program, conf: plan.llm.conf });
+    return;
+  }
+  return carryOut(plan, text, src, by, tr);
+}
+// 말 → 해석(나만의 LLM, 안 되면 규칙) → 전화 안전망 → 규칙 안전망 → 행동 검사까지. 실행은 하지 않는다(음성 인식 점검도 이것을 쓴다)
+//   opt.stateText: 이 상황으로 해석('조명0 커튼0 밤' 꼴, 없으면 지금 기기 상태) · opt.dry: 화면의 'LLM 마지막 해석'을 바꾸지 않음
+//   돌려줌: { plan, by } 또는 { stop: 대답, err } (너무 긴 말·알아들을 수 없는 말이라 해석하지 않음)
+// 같은 상황·같은 말은 다시 계산하지 않는다(음성 후보를 고를 때 해석해 본 것을 실행할 때 그대로 씀). 엔진은 늘 같은 답을 낸다(무작위 없음)
+const llmMemo = new Map();
+function llmRun(st, text) {
+  const k = st + '\u0001' + text;
+  if (llmMemo.has(k)) return llmMemo.get(k);
+  const r = LLM.lm.run(st, text);
+  llmMemo.set(k, r);
+  if (llmMemo.size > 16) llmMemo.delete(llmMemo.keys().next().value);
+  return r;
+}
+async function interpret(text, tr, opt = {}) {
+  if (wakeOnly(text)) { tr.step('해석', '부르는 말만 들림 → 명령을 기다려요', 'ok'); return { stop: '네, 말씀하세요', err: '부르는 말만', wake: true }; }
+  const ctx = { lastOnLed: D.lastOnLed };
+  let plan = null, by = '규칙';
+  if (S.llmOn && LLM.state === 'ready') {
+    const stText = opt.stateText || llmStateText();
+    const li = tr.step('해석(LLM)', `나만의 LLM이 생각하는 중… (상황 ‘${stText}’)`, 'run');
+    await new Promise(r => setTimeout(r, opt.dry ? 0 : 30));   // '생각하는 중'을 먼저 화면에 그린다
+    try {
+      const r = llmRun(stText, text);
+      if (r.tooLong || r.unknown) {   // 너무 긴 말·알아들을 수 없는 말(이모지·외국 글자만 등): 모델에 넣지 않고 다시 말해 달라고 한다
+        tr.update(r.tooLong ? '말이 너무 길어서 해석하지 않았어요' : '한글로 된 말이 거의 없어서 해석하지 않았어요(입력 거르기)', 'warn');
+        return { stop: r.say, err: r.tooLong ? '너무 긴 말' : '알아들을 수 없는 말' };
+      }
+      r.stateText = stText;
+      plan = programToPlan(r.program, r.sayChecked ? r.say : '');
+      plan.llm = r;
+      by = 'LLM';
+      if (!opt.dry) LLM.last = r;
+      tr.update(`${plan.kind === 'plan' ? plan.desc + (plan.call ? ` + ${CALL_CH_KO[plan.call.channel]}` : '') : plan.say} · 확신 ${Math.round(r.conf * 100)}%`, r.conf >= S.confTh / 100 ? 'ok' : 'warn');
+      if (!opt.dry) li.append(llmDetail(r, stText));
+    } catch (e) { tr.update('LLM 오류: ' + (e && e.message || e) + ' → 규칙 해석기로', 'warn'); plan = null; }
+  }
+  if (!plan) {
+    plan = parseCommand(text, ctx);
+    by = S.llmOn && LLM.state !== 'ready' ? '규칙(예비)' : '규칙';
+    const interp = plan.kind === 'plan' ? plan.say + (plan.call ? ` + ${CALL_CH_KO[plan.call.channel]}` : '') : plan.kind === 'call' ? plan.say : plan.kind === 'refuse' ? '거절: ' + plan.say : plan.kind === 'status' ? '상태 질문' : plan.kind === 'config' ? '자율 모드 설정' : plan.kind === 'cancel' ? '예약 취소' : plan.kind === 'noop' ? (plan.say || '바꿀 것 없음') : '이해하지 못함';
+    tr.step(`해석(${by})`, interp, plan.kind === 'unknown' ? 'fail' : plan.kind === 'refuse' ? 'warn' : 'ok');
+  }
+  // 전화 안전망: '전화하지 마'·'문자 보내 줘'처럼 걸면 안 되는 말이면 모델이 call을 내도 걸지 않고,
+  //   분명한 전화 요청인데 모델이 전화로 보지 않았으면(할 일 없음·거절 등) 규칙으로 잡는다
+  if (plan.llm) {
+    const neg = callNegSay(text);
+    if (neg && plan.kind === 'plan' && DEVICE_WORD.test(text)) {   // '전화하지 말고 불 꺼 줘': 기기는 그대로, 전화는 빼기
+      if (plan.call) { tr.step('전화 안전망', '걸면 안 되는 말이라 전화는 빼요', 'warn'); plan.call = null; }
+    } else if (neg && plan.kind !== 'noop') {   // 전화 얘기지만 걸면 안 되는 말인데 모델이 다른 행동을 냈으면 그 행동은 버린다
+      tr.step('전화 안전망', `걸면 안 되는 전화 얘기라 모델의 행동(${plan.llm.program})을 버리고 대답만`, 'warn');
+      plan = { kind: 'noop', say: neg, llm: plan.llm };
+    } else if (neg) {   // 모델도 '할 일 없음'이면 대답만 전화 얘기에 맞춘다
+      if (!plan.say || !/(전화|통화|메시지|문자|번호)/.test(plan.say)) plan.say = neg;
+    } else if (!neg && plan.kind !== 'call' && !plan.call && looksLikeCall(text) &&
+      (['noop', 'refuse', 'unknown', 'ask'].indexOf(plan.kind) >= 0 || (plan.kind === 'plan' && !DEVICE_WORD.test(text)))) {
+      tr.step('전화 안전망', `LLM은 ${plan.llm.program}(으)로 봤지만 ${plan.kind === 'plan' ? '조명·커튼 얘기가 없는 ' : ''}분명한 전화 요청이라 전화로 처리`, 'warn');
+      plan = { kind: 'call', call: { channel: callChannel(text) }, say: `${CALL_CH_KO[callChannel(text)]} 걸기`, llm: plan.llm, ruleCall: true };
+    } else if (plan.kind === 'plan' && plan.call && !DEVICE_WORD.test(text)) {   // 조명·커튼 얘기가 없는데 기기 행동이 붙었으면 그 부분은 버린다
+      tr.step('전화 안전망', `조명·커튼 얘기가 없어서 기기 행동은 빼고 전화만`, 'warn');
+      plan = { kind: 'call', call: plan.call, say: plan.say, llm: plan.llm };
+    } else if (plan.kind === 'plan' && !plan.call && looksLikeCall(text)) {   // '불 끄고 엄마한테 전화해 줘'에서 전화 부분을 빠뜨렸으면 붙인다
+      const cl = clauses(text), ci = callClause(cl);
+      if (ci >= 0) { tr.step('전화 안전망', `LLM이 ‘${cl[ci]}’ 부분을 빠뜨려서 전화도 걸어요`, 'warn'); plan.call = { channel: callChannel(cl[ci]) }; }
+      else if (cl.length <= 1 && (t => !!(t.name || t.number))(callTarget(text))) { tr.step('전화 안전망', 'LLM이 전화 부분을 빠뜨려서 전화도 걸어요', 'warn'); plan.call = { channel: callChannel(text) }; }
+    }
+    if (plan.kind === 'call' && !CALL_WORD.test(text)) {   // '롤스크린 올려'·'친구 놀러 온대'처럼 전화 낱말이 없는데 전화로 봤으면 규칙 해석으로
+      const rp = parseCommand(text, ctx);
+      tr.step('전화 안전망', `전화 낱말이 없는데 LLM이 전화(${plan.llm.program})로 봐서 규칙 해석(${rp.kind === 'plan' ? rp.say : rp.say || '이해하지 못함'})으로 바꿈`, 'warn');
+      plan = Object.assign(rp, { desc: rp.desc || rp.say || '', llm: plan.llm, ruleFallback: true, forceConfirm: rp.kind === 'plan' });   // 둘이 다르게 봤으니 기기는 묻고 움직인다
+    } else if (plan.kind === 'call' && !looksLikeCall(text)) {   // '엄마랑 통화했어'처럼 규칙은 걸어 달라는 말로 안 보면 걸기 전에 묻는다
+      tr.step('전화 안전망', '걸어 달라는 말인지 분명하지 않아서 걸기 전에 물어봐요', 'warn');
+      plan.askFirst = true;
+    }
+    if (plan.kind === 'call' || plan.call) {   // '텔레로 지호한테'처럼 말에 채널 낱말이 분명하면 그 채널로
+      const c = plan.call, rch = callChannel(text);
+      if (rch !== 'phone' && c.channel !== rch) { tr.step('전화 안전망', `말에 ‘${CALL_CH_KO[rch]}’ 낱말이 있어서 ${CALL_CH_KO[c.channel]} 대신 그 채널로`, 'warn'); c.channel = rch; }
+    }
+  }
+  // 규칙 안전망: 위험 기기·연결 안 된 기기 이름이 들렸는데 LLM이 거절하지 않았으면 그냥 실행하지 않는다
+  if (plan.llm) {
+    const g = window.PinpointLM.guard(text, plan.llm.program);   // 엔진과 체험 페이지가 같은 목록을 쓴다
+    const miss = g ? g.word : '';
+    if (miss && plan.kind === 'call') tr.step('안전망', `‘${miss}’은(는) 원격으로 작동하지 않아요. 전화만 걸어요`, 'warn');
+    else if (miss) {
+      const why = g.kind === 'danger' ? '가스·전열기·도어락 같은 기기는 안전 때문에 원격으로 작동하지 않아요' : `${miss}${eunNeun(miss)} 연결돼 있지 않아요. 지금은 조명과 커튼만 제어할 수 있어요`;
+      const ask = plan.kind === 'plan' && g.mentionsLC;   // 조명·커튼 얘기도 있으면 묻고, 기기 이름만 있으면 모델의 행동을 버리고 거절
+      tr.step('안전망', `‘${miss}’이(가) 들렸는데 LLM이 거절하지 않음 → ${ask ? '실행 전에 확인' : plan.kind === 'plan' ? '조명·커튼 얘기가 없어서 모델의 행동을 실행하지 않고 거절' : '거절'}`, 'warn');
+      if (ask) { plan.guard = why; plan.forceConfirm = true; }
+      else plan = { kind: 'refuse', say: why, llm: plan.llm };
+    }
+  }
+  // 행동 검사: 평소와 다른 행동(학습 데이터에 없던 꼴, 기기만 말했는데 조명·커튼도 움직임 …)이면 실행 전에 확인
+  if (plan.llm && plan.kind === 'plan' && plan.llm.suspicious && !plan.forceConfirm) {
+    tr.step('행동 검사', `평소와 다른 행동(${plan.llm.suspicious}) → 실행 전에 확인`, 'warn');
+    plan.forceConfirm = true;
+  }
+  // ‘멈춰’(비상 정지)만 있는 명령은 묻지 않고 바로: 멈추기는 언제나 안전한 쪽이고, 물으면 그동안 계속 움직인다
+  if (plan.kind === 'plan' && plan.steps && plan.steps.length === 1 && !plan.steps[0].delay && plan.steps[0].acts.length && plan.steps[0].acts.every(a => a.t === 'stop') && !plan.call) {
+    if (plan.forceConfirm || (plan.llm && plan.llm.conf < S.confTh / 100)) tr.step('정지', '멈추라는 말은 묻지 않고 바로 멈춰요', 'ok');
+    plan.forceConfirm = false; plan.noConfirm = true;
+  }
+  return { plan, by };
+}
+// 해석만 하고 실행하지 않기(음성 인식 점검 · 시험): 단계는 화면 대신 배열에 적는다
+function dryTracer() {
+  const steps = [];
+  return { steps, step(name, detail, st) { steps.push({ name, detail, st }); return { append() {}, set className(v) {} }; },
+    update(detail, st) { const l = steps[steps.length - 1]; if (l) { l.detail = detail; l.st = st; } } };
+}
+async function dryRun(text, stateText) {
+  const tr = dryTracer();
+  const ip = await interpret(text, tr, { dry: true, stateText });
+  return { sig: planSig(ip, text), text: planText(ip, text), conf: ip.plan && ip.plan.llm ? ip.plan.llm.conf : null, by: ip.by || '', steps: tr.steps };
+}
+// 해석 결과를 비교할 수 있는 한 줄로: 무엇을 하는지(기기 동작·전화 채널·받는 사람)만, 대답 문장은 빼고
+function planSig(ip, text) {
+  if (!ip || ip.stop) return '다시 말해 달라고 함';
+  const p = ip.plan, out = [p.kind];
+  if (p.kind === 'plan') out.push(p.steps.map(st => (st.delay ? st.delay + 's:' : '') + st.acts.map(a => a.t + (a.v != null ? '=' + a.v : '')).join(',')).join('/'));
+  if (p.kind === 'config') out.push([p.auto, p.presence, p.dark].join(','));
+  if (p.call) {
+    const t = callTarget(text);
+    out.push(`call:${p.call.channel}:${t.number ? String(t.number).replace(/[^\d+]/g, '') : t.name ? normName(t.name) : t.again ? '다시' : '누구'}`);
+  }
+  if (p.forceConfirm || p.askFirst) out.push('먼저 물음');
+  return out.join(' ');
+}
+function planText(ip, text) {
+  if (!ip || ip.stop) return '다시 말해 달라고 함';
+  const p = ip.plan;
+  const callTxt = c => { const t = callTarget(text); return `${CALL_CH_KO[c.channel]} → ${t.number || t.name || (t.again ? '마지막으로 건 사람' : '누구에게? 물어봄')}`; };
+  let main = p.kind === 'plan' ? (p.desc || p.say || '') : p.kind === 'call' ? callTxt(p.call) : p.kind === 'refuse' ? '거절' : p.kind === 'status' ? '상태 알려 주기' : p.kind === 'config' ? '자율 모드 설정'
+    : p.kind === 'cancel' ? '예약 취소' : p.kind === 'ask' ? '되묻기' : p.kind === 'noop' ? '할 일 없음' : '이해하지 못함';
+  if (p.kind === 'plan' && p.call) main += ' + ' + callTxt(p.call);
+  return main + (p.forceConfirm || p.askFirst ? ' (먼저 물어봄)' : '') + (p.say && p.kind !== 'plan' && p.kind !== 'call' ? ` · “${p.say}”` : '');
+}
+
+async function carryOut(plan, text, src, by, tr) {
+  const lg = plan.llm ? { prog: plan.llm.program, conf: plan.llm.conf } : {};
+  if (plan.kind === 'plan' && plan.call) {   // '불 끄고 엄마한테 전화해 줘': 기기 먼저, 그다음 전화(기기가 실패해도 전화는 건다)
+    const c = plan.call; plan.call = null;
+    await carryOut(plan, text, src, by, tr);
+    return startCall(text, c.channel, src, by, tr, lg, { channelGiven: c.channel !== 'phone' });
+  }
+  if (plan.kind === 'call') {
+    return startCall(text, plan.call.channel, src, by, tr, lg,
+      { lowConf: !!plan.askFirst || !!(plan.llm && !plan.ruleCall && plan.llm.conf < S.confTh / 100), channelGiven: plan.call.channel !== 'phone' || callChannel(text) !== 'phone' });
+  }
+  if (plan.kind === 'unknown') {
+    reply('무슨 뜻인지 모르겠어요. 예: 불 켜 줘, 커튼 반만 열어 줘, 책 읽기 좋게 해 줘');
+    addLog({ src, text, by, act: '', ok: null, err: '해석 실패', ...lg }); return;
+  }
+  if (plan.kind === 'ask') { reply(plan.say); addLog({ src, text, by, act: '되묻기', ok: null, ...lg }); return; }
+  if (plan.kind === 'noop' && plan.llm && /이미/.test(plan.say) && S.addr && !D.online) {   // 끊긴 동안의 상태는 믿을 수 없다
+    reply('기기와 연결이 끊겨 있어서 지금 상태를 확인할 수 없어요. 보드 전원과 Wi-Fi를 확인해 주세요');
+    addLog({ src, text, by, act: '변경 없음(연결 끊김)', ok: null, ...lg }); return;
+  }
+  if (plan.kind === 'refuse' || plan.kind === 'noop') { reply(plan.say); addLog({ src, text, by, act: plan.kind === 'refuse' ? '거절' : '변경 없음', ok: null, ...lg }); return; }
+  if (plan.kind === 'cancel') { const n = timers.length; timers.splice(0).forEach(x => clearTimeout(x.h)); renderTimers(); reply(n ? `예약 ${n}개를 취소했어요` : '취소할 예약이 없어요'); addLog({ src, text, by, act: '예약 취소', ok: null, ...lg }); return; }
+  if (plan.kind === 'config') { applyConfig(plan); addLog({ src, text, by, act: '자율 모드 설정', ok: null, ...lg }); return; }
+  if (plan.kind === 'status') {
+    const r = await stateGet('/state', 1500);
+    if (r.ok) gotState(r.data, r.ms);
+    // 모델이 읽은 상황과 지금 상태가 같을 때만 모델의 대답을 쓴다
+    const fresh = r.ok && plan.llm && plan.say && llmStateText() === plan.llm.stateText;
+    const msg = !r.ok ? `기기 상태를 읽지 못했어요(${r.error})` : fresh ? plan.say : statusText(D.st);
+    tr.step('결과 확인', r.ok ? statusText(D.st) : msg, r.ok ? 'ok' : 'fail'); reply(msg);
+    addLog({ src, text, by, act: '상태 확인', ok: null, ...lg }); return;
+  }
+  // 안전 검사
+  if (!S.addr || !D.online) {
+    const msg = !S.addr ? '기기 주소가 없어요. 설정에서 넣어 주세요' : '기기와 연결돼 있지 않아서 실행하지 않았어요. 보드 전원과 Wi-Fi를 확인해 주세요';
+    tr.step('안전 검사', msg, 'fail'); reply(msg);
+    addLog({ src, text, by, act: plan.desc || plan.say, ok: false, err: '연결 안 됨', ...lg }); return;
+  }
+  if (plan.total > 6 * 3600) {
+    tr.step('안전 검사', '6시간보다 긴 예약이라 거절', 'fail'); reply('6시간보다 긴 예약은 할 수 없어요');
+    addLog({ src, text, by, act: '거절(예약 6시간 초과)', ok: null, ...lg }); return;
+  }
+  tr.step('안전 검사', '연결된 기기만 · 값 범위 0~100% · 서보 각도 범위 · 예약 6시간 이내' + (plan.refused ? ` · 일부 거절: ${plan.refused}` : ''), 'ok');
+  const later = plan.steps.filter(s => s.delay > 0), now = plan.steps.find(s => !s.delay);
+  for (const s of later) schedule(s, text, by);
+  if (later.length) tr.step('예약', later.map(s => `${delayText(s.delay)} 뒤: ${s.acts.map(actText).join(', ')}`).join(' / '), 'ok');
+  if (!now) { reply(plan.llm ? plan.say : plan.say + ' 할게요'); addLog({ src, text, by, act: '예약: ' + (plan.desc || plan.say), ok: null, ...lg }); return; }
+  if (plan.llm) speak(plan.say);   // 모델이 만든 대답을 먼저 말하고 실행
+  setGoal(now.acts, plan.scene);
+  const res = await execute(now.acts, { tr });
+  if (plan.llm) {
+    if (res.ok) toast(`${plan.say} · 완료(기기 상태까지 확인)`, 3500);
+    else reply(`실패했어요(${res.err})`, true);
+  } else {
+    const msg = res.ok ? `${res.act} 완료. 기기 상태까지 확인했어요` : `실패했어요(${res.err})`;
+    reply(plan.scene && res.ok ? `${plan.scene.name} 상황으로 맞췄어요. ${res.act}` : msg, !res.ok);
+  }
+  addLog({ src, text, by, act: res.act, ok: res.ok, verify: res.verify, err: res.err, ms: res.ms, tries: res.tries, ...lg });
+}
+function reply(text, bad) { toast(text, 3500); speak(text); if (bad) vibrate([150]); }
+function statusText(st) {
+  const p = [`조명 ${st.led === 0 ? '꺼짐' : st.led + '%'}`, `커튼 ${degToPct(st.servo)}% 열림`];
+  if (st.light >= 0) p.push(`보드 조도 ${st.light}`);
+  if (lux != null) p.push(`주변 ${Math.round(lux)} lux`);
+  if (P.known) p.push(P.present ? '사람 있음' : '사람 없음');
+  if (st.safe) p.push('안전 모드');
+  return p.join(', ') + '이에요';
+}
+
+// 예약(“10초 뒤에 꺼 줘”)
+const timers = [];
+function schedule(step, text, by) {
+  const item = { at: Date.now() + step.delay * 1000, acts: step.acts, text };
+  item.h = setTimeout(async () => {
+    timers.splice(timers.indexOf(item), 1); renderTimers();
+    await (queue = queue.then(async () => {
+      const tr = trace.start(`예약 실행: ${item.acts.map(actText).join(', ')}`, '예약');
+      tr.step('입력', `예약해 둔 명령(“${text}”)`, 'ok');
+      if (!D.online) { tr.step('안전 검사', '기기와 연결돼 있지 않아 실행하지 않음', 'fail'); alertUser('예약한 명령을 실행하지 못했어요. 기기 연결이 끊겨 있어요'); addLog({ src: '예약', text, by, act: item.acts.map(actText).join(', '), ok: false, err: '연결 안 됨' }); return; }
+      tr.step('안전 검사', '통과', 'ok');
+      setGoal(item.acts, null);
+      const res = await execute(item.acts, { tr });
+      reply(res.ok ? `예약한 대로 ${res.act} 했어요` : `예약한 명령이 실패했어요(${res.err})`, !res.ok);
+      addLog({ src: '예약', text, by, act: res.act, ok: res.ok, verify: res.verify, err: res.err, ms: res.ms, tries: res.tries });
+    }).catch(e => console.error(e)));
+  }, step.delay * 1000);
+  timers.push(item); renderTimers();
+}
+function renderTimers() {
+  const box = $('#timers'); box.innerHTML = '';
+  for (const x of timers) {
+    const d = document.createElement('div'); d.className = 'timer';
+    const sp = document.createElement('span'); sp.textContent = `예약 ${new Date(x.at).toTimeString().slice(0, 8)} · ${x.acts.map(actText).join(', ')}`;
+    const b = document.createElement('button'); b.className = 'btn small'; b.textContent = '취소';
+    b.onclick = () => { clearTimeout(x.h); timers.splice(timers.indexOf(x), 1); renderTimers(); toast('예약을 취소했어요'); };
+    d.append(sp, b); box.append(d);
+  }
+}
+
+// ---------- 7. 자율 모드: 주변 밝기·사람 유무·목표를 보고 스스로 판단 → 실행 → 확인 ----------
+const A = { goal: null, awayOff: false, savedLight: null, lastFix: 0, lastDark: 0, lastKeep: 0, acting: false, notedSleep: 0 };
+function setGoal(acts, scene) {
+  if (acts.some(a => a.t === 'stop')) { A.goal = null; renderGoal(); return; }
+  const { t } = targetOf(acts);
+  const g = Object.assign({}, A.goal || {}, { name: scene ? scene.name : (A.goal && A.goal.name) || '직접 설정' });
+  if (t.led != null) g.light = t.led;
+  if (t.deg != null) g.curtain = degToPct(t.deg);
+  if (!scene && A.goal && A.goal.name !== '직접 설정' && (t.led != null || t.deg != null)) g.name = '직접 설정';
+  A.goal = g; A.awayOff = false; renderGoal();
+}
+function renderGoal() {
+  const g = A.goal, el = $('#goal');
+  el.innerHTML = '';
+  el.append('목표: ');
+  const b = document.createElement('b');
+  b.textContent = g ? `${g.name}` : '없음';
+  el.append(b);
+  if (g) el.append(` · ${[g.light != null ? `조명 ${g.light}%` : '', g.curtain != null ? `커튼 ${g.curtain}%` : ''].filter(Boolean).join(', ')}`);
+  if (A.awayOff) el.append(' · 자리 비움으로 꺼 둠');
+}
+function applyConfig(p) {
+  if (p.auto === false) { S.auto = false; save(); syncSettings(); reply('자율 모드를 껐어요'); return; }
+  S.auto = true;
+  if (p.presence) S.presence = true;
+  if (p.dark) S.dark = true;
+  save(); syncSettings();
+  if (S.presence && !cam.on) camStart();
+  if (!A.goal && D.st) A.goal = { name: '지금 상태 유지', light: D.st.led, curtain: degToPct(D.st.servo) };
+  renderGoal();
+  reply(`자율 모드를 켰어요. ${[S.presence ? '자리를 비우면 조명을 끄고' : '', S.dark ? '어두우면 켜고' : '', S.keep ? '목표 상태를 계속 지켜요' : ''].filter(Boolean).join(', ')}`);
+}
+function autoNote(text) {
+  const li = document.createElement('li'); li.textContent = `${hhmmss()} ${text}`;
+  const ol = $('#autoLog'); ol.prepend(li); while (ol.children.length > 6) ol.lastChild.remove();
+}
+async function autoAct(acts, reason) {
+  A.acting = true;
+  try {
+    await (queue = queue.then(async () => {
+      const tr = trace.start(reason, '자동');
+      tr.step('인식·판단', reason, 'ok');
+      tr.step('안전 검사', '연결된 기기만 · 값 범위 확인', 'ok');
+      const res = await execute(acts, { tr });
+      autoNote(`${reason} → ${res.ok ? '완료' : '실패: ' + res.err}`);
+      if (res.ok) speak(reason); else alertUser(`자율 판단으로 한 명령이 실패했어요(${res.err})`);
+      addLog({ src: '자동', text: reason, by: '자율', act: res.act, ok: res.ok, verify: res.verify, err: res.err, ms: res.ms, tries: res.tries });
+    }).catch(e => console.error(e)));
+  } finally { A.acting = false; }
+}
+function autoTick() {
+  if (!S.auto || !D.online || D.busy || A.acting || running || T.running || !D.st) return;
+  const now = Date.now(), st = D.st;
+  // ① 사람 유무: 자리를 비우면 끄고, 돌아오면 다시 켠다
+  if (S.presence && P.known) {
+    if (P.present && A.awayOff) {
+      A.awayOff = false; renderGoal();
+      const lv = A.savedLight || (A.goal && A.goal.light) || 80;
+      autoAct([{ t: 'light', v: lv }], `사람이 돌아와서 조명을 ${lv}%로 다시 켤게요`); return;
+    }
+    if (!P.present && !A.awayOff && st.led > 0 && now - P.lastSeen > S.awaySec * 1000) {
+      A.awayOff = true; A.savedLight = st.led; renderGoal();
+      autoAct([{ t: 'light', v: 0 }], `${S.awaySec}초 넘게 사람이 안 보여서 조명을 끌게요`); return;
+    }
+  }
+  // ② 주변 밝기: 어두운데 조명이 꺼져 있으면 켠다(잠자는 목표면 켜지 않음)
+  if (S.dark && lux != null && lux < S.darkLux && st.led === 0 && !A.awayOff && (!S.presence || !P.known || P.present)) {
+    if (A.goal && A.goal.light === 0) { if (now - A.notedSleep > 60000) { A.notedSleep = now; autoNote(`주변이 어둡지만(${Math.round(lux)} lux) 목표가 ‘${A.goal.name}’(조명 끔)이라 켜지 않음`); } }
+    else if (now - A.lastDark > 60000) {
+      A.lastDark = now; const lv = (A.goal && A.goal.light) || 70;
+      if (!A.goal) A.goal = { name: '어두워서 켬', light: lv }; renderGoal();
+      autoAct([{ t: 'light', v: lv }], `주변이 어두워서(${Math.round(lux)} lux) 조명을 ${lv}%로 켤게요`); return;
+    }
+  }
+  // ③ 목표 유지(폐루프): 실제 상태가 목표와 다르면(보드 재시작·다른 조작 등) 다시 맞춘다
+  if (S.keep && A.goal && !A.awayOff && now - A.lastKeep > 3000) {
+    A.lastKeep = now;
+    const fix = [];
+    if (A.goal.light != null && Math.abs(st.led - A.goal.light) > 2) fix.push({ t: 'light', v: A.goal.light });
+    if (A.goal.curtain != null && Math.abs(degToPct(st.servo) - A.goal.curtain) > 3) fix.push({ t: 'curtain', v: A.goal.curtain });
+    if (fix.length && now - A.lastFix > 8000) {
+      A.lastFix = now;
+      autoAct(fix, `기기 상태(${statusText(st).replace(/이에요$/, '')})가 목표 ‘${A.goal.name}’와 달라서 다시 맞출게요`);
+    }
+  }
+}
+
+// ---------- 8. 카메라: 사람 인식(MediaPipe, 휴대폰 안에서) + 불빛 확인 ----------
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const DET_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite';
+const cam = { on: false, stream: null, det: null, loading: false, timer: 0, err: '', boxes: [] };
+const P = { known: false, present: false, lastSeen: 0, hits: [] };
+let roiPick = false;
+const video = () => $('#cam');
+const camReady = () => cam.on && video().readyState >= 2;
+async function camStart() {
+  if (cam.on) return;
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  } catch (e) { toast('카메라를 켜지 못했어요: ' + (e && e.name === 'NotAllowedError' ? '권한을 허용해 주세요' : (e && e.message) || e), 4000); return; }
+  const v = video(); v.srcObject = cam.stream; await v.play().catch(() => {});
+  cam.on = true; $('#camWrap').hidden = false; $('#camBtn').textContent = '카메라 끄기';
+  v.onloadedmetadata = () => { if (v.videoWidth) $('#camWrap').style.aspectRatio = `${v.videoWidth}/${v.videoHeight}`; };
+  loadDetector();
+  cam.timer = setInterval(camTick, 400);
+}
+function camStop() {
+  clearInterval(cam.timer); if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+  cam.on = false; cam.stream = null; P.known = false; $('#camWrap').hidden = true; $('#camBtn').textContent = '카메라 켜기'; render();
+}
+async function loadDetector() {
+  if (cam.det || cam.loading) return;
+  cam.loading = true;
+  try {
+    const V = window.__mpVision || await import(MP);
+    const fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm');
+    // CPU로 돌린다: 앱 속 브라우저에서 GPU 계산은 화면을 멈추게 할 때가 있다(레이더에서 겪은 문제)
+    cam.det = await V.ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: DET_URL, delegate: 'CPU' }, runningMode: 'VIDEO', scoreThreshold: 0.45, maxResults: 5, categoryAllowlist: ['person'] });
+    cam.err = '';
+  } catch (e) { cam.err = '사람 인식 모델을 불러오지 못했어요(인터넷 확인)'; console.warn(e); }
+  cam.loading = false;
+}
+function camTick() {
+  if (!camReady()) return;
+  const v = video();
+  if (window.__presenceOverride != null) setPresence(!!window.__presenceOverride);   // 시험용
+  else if (cam.det) {
+    try {
+      const r = cam.det.detectForVideo(v, performance.now());
+      cam.boxes = r.detections.filter(d => d.categories && d.categories[0] && d.categories[0].score >= 0.5).map(d => d.boundingBox);
+      setPresence(cam.boxes.length > 0);
+    } catch (e) { /* 한 장 실패는 넘어간다 */ }
+  }
+  drawCam();
+  renderSensors();
+}
+function setPresence(seen) {
+  const now = Date.now();
+  P.hits.push(seen); if (P.hits.length > 3) P.hits.shift();
+  if (seen) P.lastSeen = now;
+  const n = P.hits.filter(Boolean).length;
+  if (!P.known) { P.known = true; P.present = seen; if (!seen) P.lastSeen = now; return; }
+  if (n >= 2) P.present = true; else if (n === 0) P.present = false;
+}
+function drawCam() {
+  const c = $('#camOv'), v = video(), w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+  const g = c.getContext('2d'); g.clearRect(0, 0, w, h);
+  const sx = w / (v.videoWidth || 1), sy = h / (v.videoHeight || 1);
+  g.lineWidth = 3; g.strokeStyle = '#3ddc97';
+  for (const b of cam.boxes) g.strokeRect(b.originX * sx, b.originY * sy, b.width * sx, b.height * sy);
+  if (S.roi) { const s = Math.max(16, w * 0.08); g.strokeStyle = '#ffd447'; g.strokeRect(S.roi.x * w - s / 2, S.roi.y * h - s / 2, s, s); }
+  $('#camTag').textContent = cam.err ? cam.err : cam.loading ? '사람 인식 모델 받는 중…' : !P.known ? '사람 인식 준비 중' : P.present ? '사람 있음' : `사람 없음 ${Math.round((Date.now() - P.lastSeen) / 1000)}초`;
+}
+const RC = document.createElement('canvas'); RC.width = RC.height = 24;
+function roiLum() {   // 지정한 불빛 위치 주변의 평균 밝기(0~255)
+  const v = video(); if (!S.roi || !v.videoWidth) return null;
+  const s = Math.max(8, v.videoWidth * 0.08), x = clamp(S.roi.x * v.videoWidth - s / 2, 0, v.videoWidth - s), y = clamp(S.roi.y * v.videoHeight - s / 2, 0, v.videoHeight - s);
+  const g = RC.getContext('2d', { willReadFrequently: true }); g.drawImage(v, x, y, s, s, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data; let m = 0;
+  for (let i = 0; i < d.length; i += 4) m += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  return m / (d.length / 4);
+}
+
+// ---------- 9. 조도 센서(폰) ----------
+let lux = null, luxAt = 0;
+window.__nativeLight = v => { lux = Number(v); luxAt = Date.now(); renderSensors(); };
+function luxStart() {
+  try {
+    if (window.PinpointNative && window.PinpointNative.lightStart) { if (!window.PinpointNative.lightStart()) lux = null; return; }
+    if ('AmbientLightSensor' in window) { const s = new window.AmbientLightSensor({ frequency: 2 }); s.onreading = () => window.__nativeLight(s.illuminance); s.start(); }
+  } catch (e) { /* 센서가 없으면 조도 판단은 쓰지 않는다 */ }
+}
+
+// ---------- 10. 기록 · 성공률 · 자동 시험 ----------
+const LOGK = STORE + '.log';
+let LOG = (() => { try { return JSON.parse(localStorage.getItem(LOGK) || '[]'); } catch (e) { return []; } })();
+function addLog(e) {
+  e.t = Date.now(); LOG.unshift(e); if (LOG.length > 500) LOG.length = 500;
+  try { localStorage.setItem(LOGK, JSON.stringify(LOG)); } catch (err) { /* 무시 */ }
+  renderLog();
+}
+function stats() {
+  const xs = LOG.filter(e => e.ok === true || e.ok === false);
+  const ok = xs.filter(e => e.ok).length, ms = xs.filter(e => e.ok && e.ms).map(e => e.ms);
+  const errs = {}; xs.filter(e => !e.ok).forEach(e => { errs[e.err || '기타'] = (errs[e.err || '기타'] || 0) + 1; });
+  return { n: xs.length, ok, rate: xs.length ? Math.round(ok / xs.length * 1000) / 10 : null, avg: ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : null, max: ms.length ? Math.max(...ms) : null, errs };
+}
+function renderLog() {
+  const s = stats();
+  $('#stats').innerHTML = '';
+  for (const [v, l] of [[s.n ? `${s.ok}/${s.n}` : '–', '성공 / 실행'], [s.rate != null ? s.rate + '%' : '–', '성공률'], [s.avg != null ? (s.avg / 1000).toFixed(2) + '초' : '–', '평균 처리 시간']]) {
+    const d = document.createElement('div'); d.className = 'stat'; const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = l; d.append(b, sp); $('#stats').append(d);
+  }
+  const e = Object.entries(s.errs);
+  $('#errs').textContent = e.length ? '실패 원인: ' + e.map(([k, v]) => `${k} ${v}회`).join(' · ') : (s.n ? '실패 없음' : '아직 기록이 없어요');
+  const ol = $('#logList'); ol.innerHTML = '';
+  for (const x of LOG.slice(0, 40)) {
+    const li = document.createElement('li'); li.className = x.ok === true ? 'ok' : x.ok === false ? 'fail' : '';
+    const a = document.createElement('div'); a.textContent = `${x.ok === true ? '성공' : x.ok === false ? '실패' : '알림'} · ${x.text}`;
+    const m = document.createElement('div'); m.className = 'm';
+    m.textContent = [hhmmss(x.t), SRC_KO[x.src] || x.src, x.by && x.by !== '-' ? '해석 ' + x.by : '', x.prog ? `${x.prog} (확신 ${Math.round(x.conf * 100)}%)` : '', x.act, x.ms ? (x.ms / 1000).toFixed(2) + '초' : '', x.tries > 1 ? x.tries + '번 시도' : '', x.err || '', x.verify || ''].filter(Boolean).join(' · ');
+    li.append(a, m); ol.append(li);
+  }
+}
+function csv() {
+  const head = ['시각', '입력 경로', '명령·판단', '해석', 'LLM 행동 프로그램', 'LLM 확신도(%)', '실행 내용', '결과', '확인 내용', '실패 원인', '처리 시간(ms)', '시도 횟수'];
+  const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const rows = LOG.slice().reverse().map(x => [new Date(x.t).toLocaleString('ko-KR'), SRC_KO[x.src] || x.src, x.text, x.by, x.prog || '', x.conf != null ? Math.round(x.conf * 100) : '', x.act, x.ok === true ? '성공' : x.ok === false ? '실패' : '알림', x.verify, x.err, x.ms, x.tries].map(q).join(','));
+  return '﻿' + [head.map(q).join(','), ...rows].join('\r\n');
+}
+function saveCsv() {
+  const name = `pinpoint-home-log-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, text = csv();
+  if (window.PinpointNative && window.PinpointNative.saveText) { toast(window.PinpointNative.saveText(name, 'text/csv', text)); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('CSV를 저장했어요');
+}
+const T = { running: false, stop: false };
+async function autoTest(n) {
+  if (T.running) { T.stop = true; return; }
+  if (!D.online) { toast('기기와 연결된 뒤에 시험할 수 있어요'); return; }
+  T.running = true; T.stop = false; $('#testBtn').textContent = '시험 멈춤';
+  const LV = [0, 100, 30, 80, 0, 60, 100, 20, 50, 0], CV = [0, 100, 50, 0, 100, 25, 75, 0, 100, 50];
+  let ok = 0, done = 0; const ms = [];
+  try {
+    for (let i = 0; i < n && !T.stop; i++) {
+      const acts = i % 3 === 2 ? [{ t: 'curtain', v: CV[i % 10] }] : i % 3 === 1 ? [{ t: 'light', v: LV[i % 10] }, { t: 'curtain', v: CV[(i + 3) % 10] }] : [{ t: 'light', v: LV[i % 10] }];
+      await (queue = queue.then(async () => {
+        const tr = trace.start(`자동 시험 ${i + 1}/${n}: ${acts.map(actText).join(', ')}`, '시험');
+        const res = await execute(acts, { tr });
+        done++; if (res.ok) { ok++; ms.push(res.ms); }
+        addLog({ src: '시험', text: `자동 시험 ${i + 1}/${n}`, by: '-', act: res.act, ok: res.ok, verify: res.verify, err: res.err, ms: res.ms, tries: res.tries });
+      }).catch(e => console.error(e)));
+      await sleep(300);
+    }
+  } finally {
+    T.running = false; $('#testBtn').textContent = '자동 시험';
+    const avg = ms.length ? (ms.reduce((a, b) => a + b, 0) / ms.length / 1000).toFixed(2) : '–';
+    const msg = `자동 시험 ${done}회 중 ${ok}회 성공(${done ? Math.round(ok / done * 100) : 0}%), 평균 ${avg}초`;
+    toast(msg, 5000); speak(msg);
+  }
+}
+
+// ---------- 11. 화면 ----------
+function render() {
+  const pill = $('#conn'), st = D.st;
+  pill.className = 'pill ' + (!S.addr ? '' : D.online ? 'ok' : D.ever ? 'bad' : 'wait');
+  pill.lastChild.textContent = !S.addr ? '기기 주소 없음' : D.online ? `연결됨 · ${D.rtt}ms` : D.ever ? '연결 끊김' : '연결 중…';
+  if (st) {
+    $('#lightVal').innerHTML = ''; $('#lightVal').append(st.led === 0 ? '꺼짐' : `${st.led}`); if (st.led) { const s = document.createElement('small'); s.textContent = '%'; $('#lightVal').append(s); }
+    $('#lightBar').style.width = st.led_now + '%';
+    $('#lightSub').textContent = st.led_now !== st.led ? `바뀌는 중 ${st.led_now}%` : (st.light >= 0 ? `보드 조도센서 ${st.light}` : '');
+    const cp = degToPct(st.servo);
+    $('#curtVal').innerHTML = ''; $('#curtVal').append(cp === 0 ? '닫힘' : cp === 100 ? '열림' : `${cp}`); if (cp > 0 && cp < 100) { const s = document.createElement('small'); s.textContent = '%'; $('#curtVal').append(s); }
+    $('#curtBar').style.width = degToPct(st.servo_now) + '%';
+    $('#curtSub').textContent = st.servo_now !== st.servo ? `움직이는 중 ${st.servo_now}°` : `서보 ${st.servo}°${st.safe ? ' · 안전 모드' : ''}`;
+    if (!ledDrag) { $('#ledR').value = st.led; $('#ledOut').textContent = st.led + '%'; }
+    if (!curDrag) { $('#curR').value = cp; $('#curOut').textContent = cp + '%'; }
+  }
+  renderSensors();
+}
+function renderSensors() {
+  const el = $('#sensors'), st = D.st; el.innerHTML = '';
+  const item = (k, v) => { const s = document.createElement('span'); s.append(k + ' '); const b = document.createElement('b'); b.textContent = v; s.append(b); el.append(s); };
+  item('사람', !cam.on ? '카메라 꺼짐' : !P.known ? '확인 중' : P.present ? '있음' : `없음 ${Math.round((Date.now() - P.lastSeen) / 1000)}초`);
+  item('주변 밝기', lux != null ? `${Math.round(lux)} lux` : '센서 없음');
+  if (st) item('Wi-Fi', st.rssi != null ? `${st.rssi} dBm` : '알 수 없음');
+  if (st) item('보드 명령', `${st.cmds}회 · 거부 ${st.rejected}`);
+}
+let ledDrag = false, curDrag = false;
+function syncSettings() {
+  $('#addr').value = S.addr; $('#llmOn').checked = S.llmOn; $('#confTh').value = S.confTh; $('#voiceOn').checked = S.voice;
+  $('#callDelay').value = S.callDelay; $('#listenOnOpen').checked = !!S.listenOnOpen; $('#followListen').checked = S.followListen !== false; renderCallInfo();
+  $('#vcName').value = S.vcName || '엄마'; if (typeof vcPill === 'function') vcPill();
+  $('#angClosed').value = S.angClosed; $('#angOpen').value = S.angOpen; $('#awaySec').value = S.awaySec; $('#darkLux').value = S.darkLux;
+  $('#autoOn').checked = S.auto; $('#optPresence').checked = S.presence; $('#optDark').checked = S.dark; $('#optKeep').checked = S.keep;
+}
+
+// ---------- 12. 입력 연결 ----------
+function submit(src) { const v = $('#cmd').value; $('#cmd').value = ''; handleCommand(v, src); }
+$('#send').onclick = () => submit('글');
+$('#cmd').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit('글'); } });
+$('#mic').onclick = () => { startListening(); };
+document.querySelectorAll('[data-say]').forEach(b => { b.onclick = () => handleCommand(b.dataset.say, '버튼'); });
+$('#estop').onclick = () => handleCommand('멈춰', '버튼');
+$('#ledR').addEventListener('input', e => { ledDrag = true; $('#ledOut').textContent = e.target.value + '%'; });
+$('#ledR').addEventListener('change', e => { ledDrag = false; handleCommand(`조명 ${e.target.value}%`, '버튼'); });
+$('#curR').addEventListener('input', e => { curDrag = true; $('#curOut').textContent = e.target.value + '%'; });
+$('#curR').addEventListener('change', e => { curDrag = false; handleCommand(`커튼 ${e.target.value}%`, '버튼'); });
+$('#autoOn').onchange = e => {
+  S.auto = e.target.checked; save();
+  if (S.auto) { if (!A.goal && D.st) A.goal = { name: '지금 상태 유지', light: D.st.led, curtain: degToPct(D.st.servo) }; if (S.presence && !cam.on) camStart(); renderGoal(); toast('자율 모드를 켰어요'); }
+  else toast('자율 모드를 껐어요');
+};
+$('#optPresence').onchange = e => { S.presence = e.target.checked; save(); if (S.presence && S.auto && !cam.on) camStart(); };
+$('#optDark').onchange = e => { S.dark = e.target.checked; save(); if (S.dark && lux == null) toast('이 폰에서 조도 센서 값을 아직 받지 못했어요'); };
+$('#optKeep').onchange = e => { S.keep = e.target.checked; save(); };
+$('#camBtn').onclick = () => cam.on ? camStop() : camStart();
+$('#flipBtn').onclick = async () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; save(); if (cam.on) { camStop(); await camStart(); } toast(S.facing === 'user' ? '앞 카메라' : '뒤 카메라'); };
+$('#roiBtn').onclick = () => {
+  if (!cam.on) { toast('먼저 카메라를 켜 주세요'); return; }
+  roiPick = true; $('#camWrap').classList.add('pick'); toast('화면에서 LED가 있는 곳을 눌러 주세요', 3500);
+};
+$('#camWrap').addEventListener('click', e => {
+  if (!roiPick) return;
+  const r = $('#camWrap').getBoundingClientRect();
+  S.roi = { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; save();
+  roiPick = false; $('#camWrap').classList.remove('pick'); drawCam(); toast('불빛 위치를 저장했어요. 이제 조명을 바꾸면 카메라로도 확인해요');
+});
+$('#addr').addEventListener('change', e => { S.addr = e.target.value.trim(); save(); D.ever = false; D.online = false; D.fails = 0; D.safeSeen = null; D.uptime = null; render(); poll(); });
+$('#pingBtn').onclick = async () => {
+  S.addr = $('#addr').value.trim(); save();
+  const r = await devGet('/ping', 2000);
+  if (r.ok && r.data.device === 'pinpoint-home') { toast(`연결됐어요 (${r.ms}ms)`); poll(); }
+  else toast('연결하지 못했어요: ' + (r.ok ? '핀포인트 홈 기기가 아니에요' : r.error) + '. 폰과 보드가 같은 Wi-Fi(핫스팟)에 있는지 확인해 주세요', 5000);
+};
+$('#findBtn').onclick = async () => {
+  if (!(window.PinpointNative && window.PinpointNative.scan)) { toast('자동 찾기는 앱에서만 돼요. 시리얼 모니터에 나온 주소를 넣어 주세요', 4000); return; }
+  toast('같은 Wi-Fi에서 보드를 찾는 중… (5초쯤)', 6000);
+  const r = await nativeCall('scan', [], 30000);
+  if (r.ok && r.found && r.found.length) { S.addr = r.found[0]; save(); $('#addr').value = S.addr; D.ever = false; toast(`보드를 찾았어요: ${S.addr}`); poll(); }
+  else toast('보드를 찾지 못했어요. 폰과 보드가 같은 Wi-Fi인지 확인하거나, 시리얼 모니터의 주소를 직접 넣어 주세요', 5000);
+};
+$('#llmOn').onchange = e => { S.llmOn = e.target.checked; save(); renderLLM(); toast(S.llmOn ? '나만의 LLM으로 해석해요' : '규칙 해석기로 해석해요'); };
+$('#confTh').addEventListener('change', e => { S.confTh = clampInt(e.target.value, 0, 100); e.target.value = S.confTh; save(); });
+$('#benchBtn').onclick = runBench;
+// ---------- 12-2. 음성 인식 점검: 문장을 읽으면 폰이 들은 말과 핀포인트가 이해한 뜻을 비교한다(기기·전화는 움직이지 않음) ----------
+const VC_PHRASES = [
+  { say: '불 켜 줘', state: '조명0 커튼0 밤' }, { say: '불 꺼 줘', state: '조명80 커튼0 밤' },
+  { say: '조명 30퍼센트로 해 줘', state: '조명80 커튼0 밤' }, { say: '커튼 열어 줘', state: '조명0 커튼0 낮' },
+  { say: '커튼 반만 닫아 줘', state: '조명0 커튼100 낮' }, { say: '너무 어두워', state: '조명0 커튼0 밤' },
+  { say: '영화 볼 거야', state: '조명80 커튼100 저녁' }, { say: '지금 불 켜져 있어?', state: '조명80 커튼0 밤' },
+  { say: '10분 뒤에 불 꺼 줘', state: '조명80 커튼0 밤' }, { say: '멈춰', state: '조명50 커튼50 낮' },
+  { say: '핀포인트야, 커튼 닫아 줘', state: '조명0 커튼100 밤', hint: '부르는 말(핀포인트야)을 붙여도 되는지 봐요' }, { say: '음… 불 좀 켜 줄래?', state: '조명0 커튼0 밤', hint: '‘음…’ 하고 잠깐 쉬었다가 말해 보세요' },
+  { say: '{이름}한테 전화해 줘', state: '조명0 커튼0 밤' }, { say: '텔레그램으로 {이름}한테 전화해 줘', state: '조명0 커튼0 밤' },
+  { say: '카톡으로 {이름}한테 보이스톡 걸어 줘', state: '조명0 커튼0 밤' },
+  { say: '010-1234-5678로 전화해 줘', state: '조명0 커튼0 밤', hint: '숫자는 ‘공일공 일이삼사 오육칠팔’처럼 읽어요' },
+  { say: '불 끄고 {이름}한테 전화해 줘', state: '조명80 커튼0 밤' }, { say: '{이름}한테 전화하지 마', state: '조명0 커튼0 밤' },
+  { say: '응', kind: 'yes', hint: '‘할까요?’에 대한 대답이에요' }, { say: '아니', kind: 'no', hint: '‘할까요?’에 대한 대답이에요' },
+  { say: '취소', kind: 'cancel', hint: '전화를 걸기 전 3초 안에 멈추는 말이에요' }, { say: '2번', kind: 'choose2', hint: '이름이 같은 사람이 여럿일 때 두 번째를 고르는 말이에요' },
+];
+const VC = { on: false, i: 0, rows: [], miss: 0, free: false };
+const vcName = () => (String(S.vcName || '').trim() || '엄마');
+const vcText = ph => ph.say.replace(/\{이름\}/g, vcName());
+const flat = t => String(t || '').replace(/[^가-힣0-9a-z]/gi, '').toLowerCase();
+async function vcJudge(ph, texts, how) {
+  const want = vcText(ph);
+  const row = { say: want, heard: '', alts: (texts || []).slice(1).map(normalizeSpeech).join(' / '), how, words: false, meaning: false, got: '', exp: '', t: Date.now() };
+  if (ph.kind) {   // 짧은 대답: 응 · 아니 · 취소 · 2번 — 그 대답을 기다릴 때처럼 고르고 판단한다
+    const wait = ph.kind === 'choose2' ? { mode: 'choose', cands: [{ name: '김민수' }, { name: '이민수' }, { name: '박민수' }], until: Date.now() + 1e9 }
+      : ph.kind === 'cancel' ? { mode: 'countdown' } : { mode: 'yesno' };
+    const t = pickSpeech(texts, wait); row.heard = t;
+    const ok = ph.kind === 'yes' ? YES.test(t) && !NO.test(t) : ph.kind === 'no' ? NO.test(t) : ph.kind === 'cancel' ? CALL_CANCEL.test(t) : chooseCallee(t, wait) === wait.cands[1];
+    row.exp = ph.kind === 'choose2' ? '두 번째 사람을 고름' : ph.kind === 'yes' ? '‘응’(실행)으로 알아들음' : ph.kind === 'no' ? '‘아니’(하지 않음)로 알아들음' : '걸기 취소로 알아들음';
+    row.got = ok ? row.exp : '알아듣지 못함';
+    row.meaning = ok; row.words = flat(t) === flat(want);
+    return row;
+  }
+  const t = await chooseSpeech(texts, null, ph.state); row.heard = t;
+  const w = normalizeSpeech(want);   // 부르는 말·군말은 떼고 비교
+  const a = await dryRun(t, ph.state), b = await dryRun(w, ph.state);
+  row.got = a.text; row.exp = b.text; row.meaning = a.sig === b.sig;
+  row.words = flat(normalizeSpeech(t)) === flat(w) || similar(flat(normalizeSpeech(t)), flat(w)) >= 0.9;
+  return row;
+}
+function vcRow(row) {
+  const li = document.createElement('li');
+  const mark = document.createElement('span');
+  mark.className = 'mark ' + (row.meaning && row.words ? 'ok' : row.meaning ? 'mid' : 'bad');
+  mark.textContent = row.meaning && row.words ? '맞음' : row.meaning ? '뜻은 맞음' : row.heard ? '다르게 이해' : '못 들음';
+  const b = document.createElement('b'); b.textContent = row.say;
+  li.append(mark, b, document.createElement('br'));
+  const add = (lab, v) => { if (!v) return; const d = document.createElement('div'); d.textContent = `${lab}: ${v}`; li.append(d); };
+  add('들은 말', row.heard ? `“${row.heard}”` : '');
+  add('다른 후보', row.alts);
+  add('이해', row.got);
+  if (!row.meaning && row.exp) add('글로 넣으면', row.exp);
+  $('#vcList').prepend(li);
+}
+function vcStatus(t) { $('#vcStatus').textContent = t || ''; }
+function vcShow() {
+  $('#vcNow').hidden = !VC.on;
+  $('#vcStart').textContent = VC.on ? '처음부터 다시' : '점검 시작';
+  if (!VC.on) return;
+  const ph = VC_PHRASES[VC.i];
+  $('#vcPos').textContent = `${VC.i + 1}/${VC_PHRASES.length}`;
+  $('#vcSay').textContent = `“${vcText(ph)}”`;
+  $('#vcHint').textContent = ph.hint || '';
+}
+function vcSummary(rows) {
+  const n = rows.length, w = rows.filter(r => r.words).length, m = rows.filter(r => r.meaning).length;
+  return { n, w, m, text: n ? `${n}문장 · 들은 말 그대로 ${w} · 뜻 맞음 ${m}` : '아직 안 함' };
+}
+function vcPill() {
+  const sm = vcSummary(VC.rows), pill = $('#vcPill');
+  pill.className = 'pill ' + (!sm.n ? '' : sm.m === sm.n ? 'ok' : sm.m >= sm.n * 0.8 ? 'wait' : 'bad');
+  pill.lastChild.textContent = sm.text;
+  const h = (S.vcHistory || []).slice(-5).map(x => `${new Date(x.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ${x.n}문장 중 뜻 맞음 ${x.m}(들은 말 그대로 ${x.w})`);
+  $('#vcHist').textContent = h.length ? '지난 점검: ' + h.join(' · ') : '';
+  $('#vcCsv').disabled = !VC.rows.length;
+}
+function vcEnd(msg) {
+  const done = VC.rows.filter(r => !r.free);
+  VC.on = false; vcShow(); vcStatus('');
+  if (done.length) {
+    const sm = vcSummary(done);
+    S.vcHistory = (S.vcHistory || []).concat([{ at: Date.now(), n: sm.n, w: sm.w, m: sm.m }]).slice(-20); save();
+    reply(msg || `점검 끝: ${sm.n}문장 중 뜻을 맞게 이해한 것 ${sm.m}, 들은 말이 그대로인 것 ${sm.w}`);
+  }
+  vcPill();
+}
+// 듣고 → 판단 → 다음 문장으로(폰 앱은 다음 문장도 바로 듣는다)
+async function vcListen() {
+  if (!VC.on || listening) return;
+  const ph = VC_PHRASES[VC.i], at = VC.i;
+  $('#vcMic').disabled = true; vcStatus('듣는 중…');
+  let done; const got = new Promise(r => { done = r; });
+  const st = await startListening((texts, how, err) => done({ texts, how, err }));
+  done({ texts: null, how: '', err: st });   // 이미 결과가 왔으면 무시된다
+  const res = await got;
+  $('#vcMic').disabled = false;
+  if (!VC.on || VC.i !== at) return;
+  if (!res.texts) {
+    if (res.err === 'cancel' || res.err === 'aborted' || res.err === 'busy') { vcStatus('멈췄어요. 준비되면 ‘말하기’를 누르세요'); return; }
+    if (res.err === 'unsupported') { vcStatus('여기서는 음성 인식을 쓸 수 없어요. 폰 앱이나 크롬에서 해 주세요'); return; }
+    VC.miss++;
+    vcStatus((SPEECH_ERR[res.err] || '못 들었어요(' + res.err + ')') + (VC.miss >= 3 ? ' · 세 번 못 들었어요. 마이크·인터넷을 확인하고 ‘말하기’를 누르세요' : ''));
+    if (VC.miss < 3 && window.PinpointNative && window.PinpointNative.listen) setTimeout(vcListen, 1000);
+    return;
+  }
+  VC.miss = 0;
+  const row = await vcJudge(ph, res.texts, res.how);
+  VC.rows.push(row); vcRow(row); vcPill();
+  vcStatus(row.meaning ? '좋아요. 다음 문장이에요' : '다르게 이해했어요. 아래 결과를 보세요');
+  VC.i++;
+  if (VC.i >= VC_PHRASES.length) { vcEnd(); return; }
+  vcShow();
+  if (window.PinpointNative && window.PinpointNative.listen) setTimeout(() => { if (VC.on && VC.i === at + 1) vcListen(); }, 1200);
+}
+function vcStartAll() {
+  if (listening) return;
+  VC.on = true; VC.i = 0; VC.miss = 0; VC.rows = []; $('#vcList').innerHTML = '';
+  vcShow(); vcPill(); vcStatus('‘말하기’를 누르고 위 문장을 읽어 주세요');
+  if (window.PinpointNative && window.PinpointNative.listen) setTimeout(vcListen, 400);
+}
+async function vcFree() {   // 아무 말이나: 들은 말과 이해한 뜻만 보여 준다(실행하지 않음)
+  if (listening) return;
+  let done; const got = new Promise(r => { done = r; });
+  const st = await startListening((texts, how, err) => done({ texts, how, err }));
+  done({ texts: null, how: '', err: st });
+  const res = await got;
+  if (!res.texts) { if (res.err !== 'cancel' && res.err !== 'aborted' && res.err !== 'busy') toast(SPEECH_ERR[res.err] || '못 들었어요'); return; }
+  const t = await chooseSpeech(res.texts, null), a = await dryRun(t);
+  const row = { free: true, say: '(아무 말이나)', heard: t, alts: res.texts.slice(1).map(normalizeSpeech).join(' / '), how: res.how, words: true, meaning: true, got: a.text, exp: '', t: Date.now() };
+  VC.rows.push(row); vcRow(row); vcPill();
+}
+function vcCsv() {
+  const head = ['순서', '말할 문장', '들은 말', '다른 후보', '들은 말 그대로', '이해한 뜻', '글로 넣으면', '뜻 맞음', '음성 인식', '시각'];
+  const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const rows = VC.rows.map((r, i) => [i + 1, r.say, r.heard, r.alts, r.free ? '' : r.words ? '예' : '아니요', r.got, r.exp, r.free ? '' : r.meaning ? '예' : '아니요', r.how, new Date(r.t).toLocaleString('ko-KR')].map(q).join(','));
+  const text = '﻿' + [head.map(q).join(','), ...rows].join('\r\n');
+  const name = `pinpoint-voice-check-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
+  if (window.PinpointNative && window.PinpointNative.saveText) { toast(window.PinpointNative.saveText(name, 'text/csv', text)); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('CSV를 저장했어요');
+}
+$('#vcStart').onclick = vcStartAll;
+$('#vcMic').onclick = () => vcListen();
+$('#vcSkip').onclick = () => { if (!VC.on || listening) return; VC.i++; VC.miss = 0; if (VC.i >= VC_PHRASES.length) vcEnd(); else { vcShow(); vcStatus('건너뛰었어요'); } };
+$('#vcStop').onclick = () => { if (listening && webRec) { try { webRec.abort(); } catch (e) { /* 무시 */ } } vcEnd(); };
+$('#vcFree').onclick = vcFree;
+$('#vcCsv').onclick = vcCsv;
+$('#vcName').addEventListener('change', e => { S.vcName = String(e.target.value || '').trim().slice(0, 20) || '엄마'; e.target.value = S.vcName; save(); vcShow(); });
+
+$('#voiceOn').onchange = e => { S.voice = e.target.checked; save(); };
+$('#callDelay').addEventListener('change', e => { S.callDelay = clampInt(e.target.value, 0, 10); e.target.value = S.callDelay; save(); });
+$('#listenOnOpen').onchange = e => { S.listenOnOpen = e.target.checked; save(); toast(S.listenOnOpen ? '앱을 열면 바로 말을 들을게요' : '마이크를 눌러야 말을 들어요'); };
+$('#aliasClr').onclick = () => { S.callAlias = {}; save(); renderCallInfo(); toast('기억한 호칭을 지웠어요'); };
+$('#followListen').onchange = e => { S.followListen = e.target.checked; save(); };
+for (const id of ['angClosed', 'angOpen', 'awaySec', 'darkLux']) $('#' + id).addEventListener('change', e => {
+  const lim = { angClosed: [0, 180], angOpen: [0, 180], awaySec: [5, 600], darkLux: [1, 1000] }[id];
+  S[id] = clampInt(e.target.value, lim[0], lim[1]); e.target.value = S[id]; save(); render();
+});
+$('#testBtn').onclick = () => autoTest(parseInt($('#testN').value, 10));
+$('#csvBtn').onclick = saveCsv;
+$('#clrBtn').onclick = () => { if (!LOG.length) return; LOG = []; try { localStorage.removeItem(LOGK); } catch (e) { /* 무시 */ } renderLog(); toast('기록을 지웠어요'); };
+
+// ---------- 13. 시작 ----------
+syncSettings(); render(); renderLog(); renderGoal(); luxStart(); renderLLM();
+setInterval(poll, 2000); setInterval(autoTick, 1000);
+poll();
+loadLLM();
+if (S.auto && S.presence) camStart();
+// 앱을 열면 바로 듣기: 처음 켤 때와, 켜져 있던 앱을 측면 버튼·아이콘으로 다시 열 때(안드로이드가 __nativeLaunch를 부른다)
+function listenOnLaunch() { if (S.listenOnOpen && window.PinpointNative && window.PinpointNative.listen && !listening) startListening(); }
+window.__nativeLaunch = () => setTimeout(listenOnLaunch, 350);
+setTimeout(listenOnLaunch, 900);
+window.pinpointHome = { S, D, A, P, LLM, parseCommand, programToPlan, progCanon, handleCommand, execute, autoTest, stats, csv, callTarget, matchContacts,
+  interpret, dryRun, planSig, normalizeSpeech, pickSpeech, chooseSpeech, wakeOnly, trimNameLead, isEcho, heardSpeech, startListening, get listening() { return listening; }, get lastHeard() { return lastHeard; },
+  VC, VC_PHRASES, vcJudge,
+  get queue() { return queue; }, get running() { return running; }, get callWait() { return callWait; }, get callTimer() { return callTimer; }, get confirmWait() { return confirmWait; }, get wakeUntil() { return wakeUntil; } };   // 시험·확인용
+</script>
+</body>
+</html>
