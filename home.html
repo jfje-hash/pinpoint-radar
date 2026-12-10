@@ -2980,10 +2980,12 @@ function acRenderSteps() {
     const scr = AC.log.filter(x => x && x.diag && x.diag.via === 'screen');
     const sent = scr.find(x => Number(x.diag.sent) > 0);
     const noBtn = AC.log.find(x => x && x.failed && /통화 스크리닝/.test(String(x.summary || '')));
+    const pressed = noBtn && /시작되지 않았어요/.test(String(noBtn.summary || ''));   // 단추는 눌렀는데 스크리닝이 안 시작됨
     const c3 = sent ? 'ok' : scr.length ? 'warn' : noBtn ? 'fail' : '';
     const t3 = sent ? `돼요. 통화 스크리닝으로 받아 대답을 ${Number(sent.diag.sent)}번 보냈어요.`
       : scr.length ? '통화 스크리닝으로 받았지만 대답을 보내지 못했어요. 아래 통화 기록의 점검 결과를 보세요.'
-        : noBtn ? '전화 화면에서 ‘통화 스크리닝’ 단추를 찾지 못했어요. 통화 설정을 열어 통화 스크리닝을 켜 주세요.'
+        : pressed ? '‘통화 어시스트’ 단추는 눌렀는데 통화 스크리닝이 시작되지 않았어요. 아래 통화 기록의 ‘화면 구조’를 보내 주세요.'
+        : noBtn ? '전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 통화 설정을 열어 통화 스크리닝을 켜 주세요.'
           : `전화 앱 → ⋮ → 설정 → 통화 스크리닝을 켜고 언어를 한국어로 고르세요. 자동 스크리닝을 켜 두면 삼성이 고른 전화(모르는 번호 등)는 삼성이 알아서 받고, AI가 이어서 대답해요. 나머지 전화는 ${s.wait}초 안에 안 받으면 이 앱이 스크리닝을 시작해요.`;
     item(c3, '3. 삼성 통화 스크리닝', t3, [acStepBtn('통화 설정 열기', 'callset')]);
     item(real.length ? 'ok' : '', '4. 진짜 전화로 시험',

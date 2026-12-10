@@ -202,7 +202,7 @@ cat > "$A/app/src/main/res/values/strings.xml" <<'EOF_STRINGS'
 <resources>
     <string name="app_name">핀포인트</string>
     <string name="aicall_label">핀포인트 AI 전화 비서</string>
-    <string name="aicall_desc">전화가 와서 정한 시간(기본 10초) 안에 받지 않으면 AI 비서가 대신 받아 스피커폰으로 용건을 듣고, 끝나면 요약을 알려 줍니다. AI는 첫마디에 AI 비서라고 밝힙니다. 받기·스피커 버튼을 누르고 통화 중에 상대 말을 듣기 위해 이 권한이 필요합니다. 화면 내용은 그 버튼을 찾는 데만 쓰고 어디로도 보내지 않습니다.</string>
+    <string name="aicall_desc">전화가 와서 정한 시간(기본 10초) 안에 받지 않으면 AI 비서가 대신 받아 용건을 듣고, 끝나면 요약을 알려 줍니다. AI는 첫마디에 AI 비서라고 밝힙니다. 삼성 통화 스크리닝 방식에서는 스크리닝 단추를 누르고, 그 화면에 뜬 상대 말을 읽고, 대답을 입력하는 데 이 권한이 필요합니다(폰 스피커는 켜지 않습니다). 폰 스피커 방식을 고르면 받기·스피커 단추를 누르는 데 씁니다. 화면 내용은 이 일에만 쓰고 어디로도 보내지 않습니다.</string>
 </resources>
 EOF_STRINGS
 
@@ -4251,17 +4251,59 @@ final class ScreenChat {
         "^(ai\\s*)?(통화\\s*)?스크리닝(\\s*(시작|하기))?$|^(bixby\\s*|빅스비\\s*)?텍스트\\s*통화$|^텍스트로\\s*(전화\\s*)?받기$|"
             + "^(screen\\s*call|call\\s*screening|screen|text\\s*call|bixby\\s*text\\s*call)$", Pattern.CASE_INSENSITIVE);
 
-    /** 울리는 전화 화면의 '통화 스크리닝'(또는 '텍스트 통화') 단추 */
+    // 원 UI 8.5(한국어) 갤럭시: 울리는 화면의 단추가 '통화 어시스트'(id ai_call_floating_button_container)다.
+    // 누르면 바로 스크리닝이 시작되거나, 고르는 창(통화 스크리닝 · 텍스트 통화 …)이 뜬다 → findScreenChoice
+    private static final Pattern ASSIST_BTN = Pattern.compile("^(ai\\s*)?통화\\s*어시스트$|^call\\s*assist$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SCREEN_ID = Pattern.compile("ai_call_floating_button|ai_call_assist|call_screening|screen_call|text_call", Pattern.CASE_INSENSITIVE);
+
+    /** 울리는 전화 화면의 '통화 스크리닝'('텍스트 통화') 단추. 없으면 '통화 어시스트' 단추 */
     static Item findScreenButton(List<Item> items) {
+        Item direct = findLabeled(items, SCREEN_BTN);
+        if (direct != null) return direct;
+        Item assist = findLabeled(items, ASSIST_BTN);
+        if (assist != null) return assist;
+        for (Item it : items) {   // 이름을 못 읽으면 화면 요소 id로(누를 수 있는 것만, 받기·거절 같은 이름이면 안 누름)
+            if (!callPkg(it.pkg) || it.editable || !it.clickable || it.id.isEmpty()) continue;
+            String lb = it.label();
+            if (SCREEN_ID.matcher(it.id).find() && (lb.isEmpty() || !DANGER.matcher(lb).find())) return it;
+        }
+        return null;
+    }
+
+    /** '통화 어시스트'처럼 누르면 고르는 창이 뜰 수 있는 단추인가 */
+    static boolean isAssist(Item it) {
+        if (it == null) return false;
+        String lb = it.label().trim().replaceFirst("[,\\s]*(버튼|button)$", "").trim();
+        return !SCREEN_BTN.matcher(lb).matches();
+    }
+
+    private static Item findLabeled(List<Item> items, Pattern p) {
         Item fallback = null;
         for (Item it : items) {
             if (!callPkg(it.pkg) || it.editable) continue;
             for (String lb0 : new String[]{it.text, it.desc}) {
                 String lb = lb0.trim().replaceFirst("[,\\s]*(버튼|button)$", "").trim();
-                if (lb.isEmpty() || lb.length() > 24 || !SCREEN_BTN.matcher(lb).matches()) continue;
+                if (lb.isEmpty() || lb.length() > 24 || !p.matcher(lb).matches()) continue;
                 if (it.clickable) return it;
                 if (fallback == null) fallback = it;
             }
+        }
+        return fallback;
+    }
+
+    // '통화 어시스트'를 누른 뒤 뜨는 고르는 창에서 고를 것: 통화 스크리닝 · 텍스트 통화. 통역·번역·끊기·듣기는 절대 안 고른다
+    private static final Pattern CHOICE = Pattern.compile("스크리닝|텍스트\\s*통화|텍스트로\\s*(전화\\s*)?받기|call\\s*screening|screen\\s*call|text\\s*call", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHOICE_NO = Pattern.compile("통역|번역|translat|거절|끊기|종료|decline|end\\s*call|hang|듣기|listen|스피커|speaker|설정|setting|더\\s*알아|learn", Pattern.CASE_INSENSITIVE);
+
+    /** 고르는 창의 '통화 스크리닝'(또는 '텍스트 통화') 항목 */
+    static Item findScreenChoice(List<Item> items) {
+        Item fallback = null;
+        for (Item it : items) {
+            if (!callPkg(it.pkg) || it.editable) continue;
+            String lb = it.label().trim();
+            if (lb.isEmpty() || lb.length() > 40 || !CHOICE.matcher(lb).find() || CHOICE_NO.matcher(lb).find()) continue;
+            if (it.clickable) return it;
+            if (fallback == null) fallback = it;
         }
         return fallback;
     }
@@ -4317,11 +4359,13 @@ final class ScreenChat {
     }
 
     /** 어느 화면(알림창 포함, 이 앱 빼고)에든 통화 스크리닝 표시가 있나: 화면은 못 읽어도 스크리닝이 돌고 있다는 낌새 */
+    private static final Pattern MARK_ANY = Pattern.compile(MARK.pattern() + "|어시스트|call\\s*assist", Pattern.CASE_INSENSITIVE);
+
     static boolean markAnywhere(List<Item> items) {
         for (Item it : items) {
             if (it.pkg.startsWith(SELF)) continue;
             String lb = it.label();
-            if (lb.length() <= 60 && MARK.matcher(lb).find()) return true;
+            if (lb.length() <= 60 && MARK_ANY.matcher(lb).find()) return true;
         }
         return false;
     }
@@ -5606,15 +5650,17 @@ public class CallAssistService extends AccessibilityService {
             answering = true;
             screenAnswer = true;
             answeredBy = "screen";
-            answerCheck = () -> {   // 4초 안에 통화가 이어지지 않으면 실패로 남긴다
+            boolean assist = ScreenChat.isAssist(btn);   // '통화 어시스트': 바로 시작되거나 고르는 창이 뜬다
+            if (assist) main.postDelayed(() -> screenChoiceTry(1), 700);
+            answerCheck = () -> {   // 통화가 이어지지 않으면 실패로 남긴다(그때 화면을 남겨 고르는 창의 이름도 알 수 있게)
                 answerCheck = null;
                 if (answering && TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) {
                     answering = false;
                     screenAnswer = false;
-                    failedRecord(lookupName(ringNumber), "‘" + btn.label() + "’ 단추를 눌렀는데 통화가 이어지지 않았어요", sn);
+                    failedRecord(lookupName(ringNumber), "‘" + btn.label() + "’ 단추를 눌렀는데 통화 스크리닝이 시작되지 않았어요", snap());
                 }
             };
-            main.postDelayed(answerCheck, 4000);
+            main.postDelayed(answerCheck, assist ? 7000 : 4000);
             return;
         }
         if (n == 1) showInCall();   // 헤드업 알림으로만 떠 있으면 단추가 없다: 전화 화면을 앞으로
@@ -5622,7 +5668,30 @@ public class CallAssistService extends AccessibilityService {
             main.postDelayed(() -> screenClickTry(n + 1), 700);
             return;
         }
-        failedRecord(lookupName(ringNumber), "받지 않음: 전화 화면에서 ‘통화 스크리닝’ 단추를 찾지 못했어요. 전화 앱 → ⋮ → 설정 → 통화 스크리닝이 켜져 있는지 보세요", sn);
+        failedRecord(lookupName(ringNumber), "받지 않음: 전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 전화 앱 → ⋮ → 설정 → 통화 스크리닝이 켜져 있는지 보세요", sn);
+    }
+
+    /** '통화 어시스트'를 누른 뒤 고르는 창이 뜨면 '통화 스크리닝'(또는 '텍스트 통화')을 고른다. 바로 시작됐으면(전화가 이어짐) 할 일 없음 */
+    private void screenChoiceTry(int n) {
+        if (!answering || !screenAnswer || session != null || !TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) return;
+        Snap sn = snap();
+        ScreenChat.Item c = ScreenChat.findScreenChoice(sn.items);
+        if (c != null && clickRow(sn.node(c.idx), sn)) return;
+        if (n < 7) main.postDelayed(() -> screenChoiceTry(n + 1), 700);
+    }
+
+    /** 고르는 창의 한 줄을 누른다: 줄은 화면 너비만큼 넓을 수 있어 너비는 보지 않고, 높이가 화면의 15%를 넘는 큰 틀은 안 누른다 */
+    private static boolean clickRow(AccessibilityNodeInfo n, Snap sn) {
+        AccessibilityNodeInfo c = n;
+        Rect r = new Rect();
+        try {
+            for (int up = 0; c != null && up <= 3; up++, c = c.getParent()) {
+                c.getBoundsInScreen(r);
+                if (r.height() > sn.h * 0.15) return false;
+                if (c.isClickable()) return c.isEnabled() && c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            }
+        } catch (Exception e) { /* 못 누름 */ }
+        return false;
     }
 
     private void failedRecord(String name, String why) { failedRecord(name, why, null); }
