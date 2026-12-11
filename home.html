@@ -3216,9 +3216,9 @@ function acTraceText() {   // 붙여 넣어 보내기 좋은 한 덩어리: 앱 
     lines.push('', '== 마지막 통화 ==', `${new Date(Number(last.t) || 0).toLocaleString('ko-KR')} · ${String(last.summary || '').slice(0, 200)}${last.failed ? ' · 못 받음' : ''}${last.end ? ' · 끝: ' + last.end : ''}`);
     lines.push('점검 결과: ' + JSON.stringify(plain).slice(0, 2000));
     for (const x of acList(last.transcript).slice(-30)) if (x && typeof x === 'object') lines.push(`${x.who === 'ai' ? 'AI' : '상대'}: ${String(x.text || '').slice(0, 300)}`);
-    for (const k of ['snapUi', 'snapReveal', 'snap']) {
+    for (const k of ['snapUi', 'snapReveal', 'snap', 'snapTalk1', 'snapTalk2']) {
       const sn = k === 'snap' && typeof last.snap === 'string' ? last.snap : d[k];
-      if (typeof sn === 'string' && sn) lines.push('', `-- 화면 구조 (${{ snapUi: '처음 본 스크리닝 화면', snapReveal: '텍스트 통화 누른 뒤', snap: '멈췄을 때 · 입력 칸 찾았을 때' }[k]}) --`, sn.slice(0, 2000));
+      if (typeof sn === 'string' && sn) lines.push('', `-- 화면 구조 (${{ snapUi: '처음 본 스크리닝 화면', snapReveal: '텍스트 통화 누른 뒤', snap: '멈췄을 때 · 입력 칸 찾았을 때', snapTalk1: '대화 중 · 15초', snapTalk2: '대화 중 · 35초' }[k]}) --`, sn.slice(0, 2800));
     }
   }
   return lines.join('\n');
@@ -3336,7 +3336,9 @@ function acRenderLog() {
           adv ? acEl('p', { class: 'ac-advice', text: adv }) : null, acTraceEl(r.trace),
           typeof d.snapUi === 'string' && d.snapUi ? acSnap(d.snapUi, '화면 구조 · 처음 본 스크리닝 화면') : null,
           typeof d.snapReveal === 'string' && d.snapReveal ? acSnap(d.snapReveal, '화면 구조 · ‘텍스트 통화’를 누른 뒤') : null,
-          typeof d.snap === 'string' && d.snap ? acSnap(d.snap, d.input === 'found' ? '화면 구조 · 입력 칸을 찾았을 때' : '화면 구조 · 멈췄을 때') : null));
+          typeof d.snap === 'string' && d.snap ? acSnap(d.snap, d.input === 'found' ? '화면 구조 · 입력 칸을 찾았을 때' : '화면 구조 · 멈췄을 때') : null,
+          typeof d.snapTalk1 === 'string' && d.snapTalk1 ? acSnap(d.snapTalk1, '화면 구조 · 대화 중 15초') : null,
+          typeof d.snapTalk2 === 'string' && d.snapTalk2 ? acSnap(d.snapTalk2, '화면 구조 · 대화 중 35초') : null));
         ol.append(li);
         continue;
       }

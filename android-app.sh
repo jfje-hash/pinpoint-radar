@@ -219,6 +219,7 @@ cat > "$A/app/src/main/res/xml/aicall_service.xml" <<'EOF_A11Y'
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
     android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
     android:notificationTimeout="300"
     android:settingsActivity="com.pinpoint.radar.MainActivity" />
 EOF_A11Y
@@ -3971,6 +3972,8 @@ final class AiCall {
                 if (d != null) {
                     d.remove("snapUi");
                     d.remove("snapReveal");
+                    d.remove("snapTalk1");
+                    d.remove("snapTalk2");
                 }
             }
             JSONArray a = o.optJSONArray("audio");
@@ -4541,6 +4544,41 @@ final class ScreenChat {
         return wide;
     }
 
+    private static final Pattern CONTROL_ID = Pattern.compile("button|btn|handle|container|icon|chip|action|toggle|switch|tab|menu|keypad|dial", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MESSAGE_ID = Pattern.compile("message|transcript|bubble|utterance|speech|caption|chat|dialog_text|line_text", Pattern.CASE_INSENSITIVE);
+
+    /** 단추처럼 보이나(누를 수 있는 짧은 글 가운데): 단추 종류 · 단추 같은 id · 맨 아래 단추 줄 */
+    static boolean looksLikeControl(Item it, int h) {
+        String cls = it.cls.toLowerCase(java.util.Locale.ROOT), id = it.id.substring(it.id.indexOf('/') + 1);
+        if (cls.contains("button") || cls.contains("image") || cls.contains("checkbox") || cls.contains("switch")) return true;
+        if (MESSAGE_ID.matcher(id).find()) return false;   // 대화 줄(눌러서 펼칠 수 있는 줄도 있다)
+        if (CONTROL_ID.matcher(id).find()) return true;
+        return h <= 0 || it.t > h * 0.78 || id.isEmpty();
+    }
+
+    /** 말로 읽을 글: 보통은 글자(text), 대화 줄인데 글자가 비어 있으면 설명(contentDescription) */
+    static String textOf(Item it) {
+        String tx = it.text.trim();
+        if (!tx.isEmpty()) return tx;
+        String id = it.id.substring(it.id.indexOf('/') + 1);
+        if (!it.clickable && !it.desc.trim().isEmpty() && MESSAGE_ID.matcher(id).find()) return it.desc.trim();
+        return "";
+    }
+
+    List<Bubble> lastView = new ArrayList<>();   // 마지막으로 읽은 화면의 말풍선(진행 기록용)
+
+    /** 진행 기록용: 지금 화면에서 누구의 말로 읽었나 */
+    String viewText() {
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (Bubble bb : lastView) {
+            if (n++ >= 14) break;
+            String t = bb.raw.replaceAll("\\s+", " ");
+            b.append(bb.them ? "상대: " : isOurs(bb.raw) ? "AI: " : "삼성: ").append(t.length() > 30 ? t.substring(0, 30) + "…" : t).append('\n');
+        }
+        return b.length() == 0 ? "(읽은 말 없음)" : b.toString().trim();
+    }
+
     /** 지금 화면의 말풍선(위에서 아래로). 단추 · 통화 화면 글자 · 가운데 안내는 뺀다 */
     List<Bubble> bubbles(List<Item> items, int w, int h, long now) {
         Item input = findInput(items);
@@ -4548,7 +4586,7 @@ final class ScreenChat {
         List<Item> picked = new ArrayList<>();
         for (Item it : items) {
             if (!callPkg(it.pkg) || it.editable) continue;
-            String tx = it.text.trim();
+            String tx = textOf(it);
             if (tx.isEmpty() || tx.length() > 600 || isChrome(tx) || GEN_NOTE.matcher(tx).find() || DIALOG_ASK.matcher(tx).find()) continue;
             if (it.r - it.l <= 2 || it.b - it.t <= 2) continue;
             if (cut > 0 && it.t < cut) continue;                                // 머리 부분(상대의 마지막 말을 다시 보여 주는 상자 · 상태)
@@ -4556,22 +4594,22 @@ final class ScreenChat {
             if (input != null) {
                 if (it.t >= input.t - 4) continue;                              // 입력 칸 줄과 그 아래(단추)
                 if (it.clickable && it.b > input.t - h * 0.16) continue;        // 입력 칸 바로 위 빠른 답장 단추
-            } else if (it.clickable && tx.length() <= 14) {
-                continue;                                                       // 단추
+            } else if (it.clickable && tx.length() <= 14 && looksLikeControl(it, h)) {
+                continue;                                                       // 단추(대화 줄은 눌러서 펼칠 수 있어도 읽는다)
             }
             picked.add(it);
         }
         Collections.sort(picked, (a, b) -> a.t != b.t ? Integer.compare(a.t, b.t) : Integer.compare(a.l, b.l));
         boolean indent = indentLayout(picked, w);
         for (Item it : picked) {   // 먼저 화면 모양을 본다: 좌우로 갈린 말풍선이 있나, 가운데 문장만 쌓이나
-            String raw = it.text.trim();
+            String raw = textOf(it);
             if (sideOf(it, w, indent) != null) sidedSeen = true;
             else if (!sidedSeen && norm(raw).length() >= 4 && raw.matches(".*[가-힣].*")) midSentences++;
         }
         if (!sidedSeen && midSentences >= 2) oneColumn = true;   // 좌우로 갈리지 않는 화면: 가운데 글도 말로 본다
         List<Bubble> out = new ArrayList<>();
         for (Item it : picked) {
-            String raw = it.text.trim();
+            String raw = textOf(it);
             Boolean s = sideOf(it, w, indent), named = null;
             java.util.regex.Matcher pm = THEM_PREFIX.matcher(raw);
             if (pm.find()) {
@@ -4621,6 +4659,7 @@ final class ScreenChat {
         List<String> out = new ArrayList<>();
         lastLines.clear();
         List<Bubble> v = bubbles(items, w, h, now);
+        lastView = v;
         if (v.isEmpty()) return out;
         int start = align(v);
         if (start < 0) return out;
@@ -5126,6 +5165,9 @@ final class ScreenDriver {
     private String lastSent;   // 마지막으로 보낸 글: 몇 초 안에 화면에 말풍선으로 뜨는지 본다(안 뜨면 진행 기록에)
     private long lastSentAt;
     private boolean revealMissNoted;
+    private int talkSnaps;          // 대화 중에 남긴 화면 구조 수(15초 · 35초)
+    private long viewNoteAt;        // '보이는 줄' 기록을 마지막으로 남긴 때
+    private String viewNoteLast = "";
     int sentCount, heardCount;
     private boolean introDone, disclosed, ending, timeUp, ownerDone, inputSeen, uiSeen, observer, shownOnce, done;
 
@@ -5160,6 +5202,33 @@ final class ScreenDriver {
         }
         talk.add(new String[]{who, text.trim()});
         if (talk.size() > 80) talk.remove(0);
+    }
+
+    /**
+     * 고칠 때 쓸 기록: 스크리닝 화면을 본 뒤 15초 · 35초에 화면 구조와 '누구의 말로 읽었나'를 남기고,
+     * 아직 상대 말을 하나도 못 읽었으면 10초마다 보이는 줄 수를 진행 기록에 남긴다
+     */
+    private void diagnose(List<ScreenChat.Item> items, int w, int h, long now) {
+        long since = now - uiSeenAt;
+        if ((talkSnaps == 0 && since >= 15000) || (talkSnaps == 1 && since >= 35000)) {
+            talkSnaps++;
+            diag.put("snapTalk" + talkSnaps, ScreenChat.snapshot(items, w, h, 2400) + "\n-- 읽은 말 --\n" + chat.viewText());
+        }
+        if (heardCount == 0 && since >= 8000 && now - viewNoteAt >= 10000) {
+            int them = 0, us = 0;
+            for (ScreenChat.Bubble bb : chat.lastView) {
+                if (bb.them) them++;
+                else us++;
+            }
+            int texts = 0;
+            for (ScreenChat.Item it : items) if (ScreenChat.callPkg(it.pkg) && !it.text.trim().isEmpty()) texts++;
+            String v = "화면에서 읽은 줄: 상대 " + them + " · 삼성/AI " + us + " (통화 화면의 글 " + texts + "개)";
+            if (!v.equals(viewNoteLast)) {
+                viewNoteLast = v;
+                note(v);
+            }
+            viewNoteAt = now;
+        }
     }
 
     /** 상대 말에 대한 대답: Gemini가 있으면 묻고(그동안 규칙 대답은 쥐고 있다), 없으면 바로 규칙 대답 */
@@ -5327,6 +5396,7 @@ final class ScreenDriver {
         }
         List<String> saidNow = chat.update(items, w, h, now);
         for (String[] ln : chat.lastLines) addTalk(ln[0], ln[1]);
+        if (uiSeen) diagnose(items, w, h, now);
         for (String said : saidNow) {
             lastAct = now;
             heardCount++;
@@ -8897,8 +8967,18 @@ public class CallAssistService extends AccessibilityService {
                         return pasteInto(n, a.text);   // 글 넣기를 받지 않는 입력 칸: 클립보드로 붙여 넣는다
                     case ScreenDriver.Act.PASTE:
                         return pasteInto(n, a.text);
-                    case ScreenDriver.Act.CLICK:
-                        return clickNode(n, a.climb);
+                    case ScreenDriver.Act.CLICK: {
+                        if (clickNode(n, a.climb)) return true;
+                        // 접근성 '누르기'를 안 받는 단추가 있다(실제 갤럭시의 '텍스트 통화'): 그 자리를 손가락처럼 눌러 본다
+                        String why = clickWhy(n);
+                        if (("reveal".equals(a.text) || "confirm".equals(a.text) || "send".equals(a.text)) && tapNode(n)) {
+                            t("AI: ‘" + a.text + "’ 단추가 접근성 누르기를 안 받아(" + why + ") 화면을 직접 눌렀어요");
+                            AiCall.put(diag, "tap_" + a.text, why);
+                            return true;
+                        }
+                        t("AI: 누르기 실패(" + a.text + " · " + why + ")");
+                        return false;
+                    }
                     case ScreenDriver.Act.IME:
                         return Build.VERSION.SDK_INT >= 30 && n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
                     default:
@@ -8907,6 +8987,32 @@ public class CallAssistService extends AccessibilityService {
             } catch (Exception e) {
                 return false;
             }
+        }
+    }
+
+    /** 왜 못 눌렀나(진행 기록용): 누를 수 있나 · 켜져 있나 */
+    private static String clickWhy(AccessibilityNodeInfo n) {
+        try {
+            return "누름 " + (n.isClickable() ? "o" : "x") + " · 켜짐 " + (n.isEnabled() ? "o" : "x") + " · 보임 " + (n.isVisibleToUser() ? "o" : "x");
+        } catch (Exception e) {
+            return "노드 사라짐";
+        }
+    }
+
+    /** 노드 가운데를 손가락으로 누르듯 누른다(접근성 서비스의 몸짓 보내기, 안드로이드 7+) */
+    private boolean tapNode(AccessibilityNodeInfo n) {
+        if (Build.VERSION.SDK_INT < 24) return false;
+        try {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.isEmpty()) return false;
+            android.graphics.Path p = new android.graphics.Path();
+            p.moveTo(r.exactCenterX(), r.exactCenterY());
+            android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 60)).build();
+            return dispatchGesture(g, null, null);
+        } catch (Exception e) {
+            return false;
         }
     }
 
