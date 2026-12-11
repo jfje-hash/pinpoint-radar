@@ -326,6 +326,20 @@ audio.ac-audio{width:100%;margin-top:8px;height:40px}
       </div>
     </details>
 
+    <details class="ac-sec" id="acGemSec">
+      <summary>Gemini로 대답하기 <span class="hint" id="acGemSum"></span></summary>
+      <div>
+        <p class="hint" style="margin:4px 0 0">구글 Gemini 키를 넣으면 AI가 상대 말을 앞뒤 문맥으로 알아듣고 사람처럼 짧게 대답해요. 키가 없거나, 인터넷이 안 되거나, Gemini가 5초 안에 대답하지 않으면 지금처럼 대화 규칙으로 대답해요.</p>
+        <label class="opt"><input type="checkbox" id="acGemOn"><span>Gemini로 대답하기</span></label>
+        <label class="fl" for="acGemKey">Gemini API 키</label>
+        <div class="row" style="margin-top:0"><input id="acGemKey" class="grow" type="password" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="복사한 API 키를 붙여 넣기 (보통 AIza로 시작)"><button class="btn small primary" id="acGemSave">저장</button></div>
+        <div class="row"><button class="btn small" id="acGemTest">연결 시험</button><button class="btn small ghost" id="acGemDel">키 지우기</button></div>
+        <p class="hint" id="acGemOut" role="status"></p>
+        <p class="hint">키 받기: 폰 브라우저에서 aistudio.google.com/apikey 에 구글 계정으로 들어가 약관에 동의하고 ‘API 키 만들기’를 누른 뒤, 만들어진 키를 복사하세요. 무료로 쓸 수 있지만 하루에 쓸 수 있는 양이 정해져 있어요. 다 쓰면 그날은 대화 규칙으로 대답해요.</p>
+        <p class="hint">통화하는 동안 상대가 한 말이 구글 서버로 가요. 무료 키로 보낸 내용은 구글이 서비스를 고치는 데 쓸 수 있어요. 키는 이 폰에만 저장되고 진행 기록 복사에도 들어가지 않아요.</p>
+      </div>
+    </details>
+
     <details class="ac-sec" id="acPeopleSec">
       <summary>사람마다 다르게 <span class="hint" id="acPeopleSum"></span></summary>
       <div>
@@ -2992,15 +3006,24 @@ function acRenderSteps() {
     const pressed = noBtn && /시작되지 않았어요/.test(String(noBtn.summary || ''));   // 단추는 눌렀는데 스크리닝이 안 시작됨
     const joinFail = noBtn && /이어받지 못했어요|AI를 시작하지 못했어요/.test(String(noBtn.summary || ''));   // 스크리닝은 됐는데 AI가 못 이어받음
     const c3 = sent ? 'ok' : scr.length ? 'warn' : noBtn ? 'fail' : '';
-    const t3 = sent ? `돼요. 통화 스크리닝으로 받아 대답을 ${Number(sent.diag.sent)}번 보냈어요.`
+    const shown = sent || scr[0] || noBtn;   // 이 칸이 말하는 통화(언제 것인지 같이 보여 준다: 옛 기록과 헷갈리지 않게)
+    const when = shown && Number(shown.t) > 0 ? ` (${acWhen(Number(shown.t))} 통화)` : '';
+    const t3 = (sent ? `돼요. 통화 스크리닝으로 받아 대답을 ${Number(sent.diag.sent)}번 보냈어요.`
       : scr.length ? '통화 스크리닝으로 받았지만 대답을 보내지 못했어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요.'
         : joinFail ? '삼성 통화 스크리닝은 시작됐는데 AI가 이어받지 못했어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요(최근 진행 기록 · 화면 구조가 함께 복사돼요).'
         : pressed ? '‘통화 어시스트’ 단추는 눌렀는데 통화 스크리닝이 시작되지 않았어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요.'
         : noBtn ? '전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 통화 설정을 열어 통화 스크리닝을 켜 주세요.'
-          : `전화 앱 → ⋮ → 설정 → 통화 스크리닝을 켜고 언어를 한국어로 고르세요. 자동 스크리닝을 켜 두면 삼성이 고른 전화(모르는 번호 등)는 삼성이 알아서 받고, AI가 이어서 대답해요. 나머지 전화는 ${s.wait}초 안에 안 받으면 이 앱이 스크리닝을 시작해요.`;
+          : `전화 앱 → ⋮ → 설정 → 통화 스크리닝을 켜고 언어를 한국어로 고르세요. 자동 스크리닝을 켜 두면 삼성이 고른 전화(모르는 번호 등)는 삼성이 알아서 받고, AI가 이어서 대답해요. 나머지 전화는 ${s.wait}초 안에 안 받으면 이 앱이 스크리닝을 시작해요.`) + when;
     item(c3, '3. 삼성 통화 스크리닝', t3, [acStepBtn('통화 설정 열기', 'callset')]);
     item(real.length ? 'ok' : '', '4. 진짜 전화로 시험',
       real.length ? `AI가 받은 전화가 ${real.length}통 있어요. 아래 통화 기록에서 무엇이 됐는지 보세요.` : `다른 폰으로 이 폰에 전화해서 ${s.wait}초 기다려 보세요(‘사람마다 다르게’에서 AI가 받지 않게 한 사람의 폰은 빼고). 삼성 통화 스크리닝이 받고, AI 대답이 상대 폰에서 들리는지 들어 보세요.`, null);
+    const g = acGem();
+    const gl = g.last && typeof g.last === 'object' ? g.last : null;
+    item(!g.has || s.gem === false ? '' : gl && !gl.ok ? 'warn' : 'ok', '5. 똑똑하게 대답하기 (Gemini · 선택)',
+      !g.has ? 'Gemini 키를 넣으면 상대 말을 앞뒤 문맥으로 알아듣고 사람처럼 대답해요. 없으면 대화 규칙으로 대답해요.'
+        : s.gem === false ? 'Gemini 키는 있지만 꺼 두었어요. 대화 규칙으로 대답해요.'
+          : gl && !gl.ok ? `마지막 연결이 안 됐어요: ${String(gl.why || '').slice(0, 40)}. 안 되면 대화 규칙으로 대답해요.` : `Gemini가 대답해요${acGemLast(g)}.`,
+      [acStepBtn(g.has ? 'Gemini 설정' : 'Gemini 키 넣기', 'gem')]);
     return;
   }
   if (route === 'off') {
@@ -3026,6 +3049,55 @@ function acRenderSteps() {
   item(real.length ? 'ok' : '', '4. 진짜 전화로 시험',
     real.length ? `AI가 받은 전화가 ${real.length}통 있어요. 아래 통화 기록에서 무엇이 됐는지 보세요.` : `다른 폰으로 이 폰에 전화해서 ${acSet().wait}초 기다려 보세요. 끝나면 통화 기록에 무엇이 됐고 무엇이 안 됐는지 남아요.`, null);
 }
+// ---- Gemini ----
+function acGem() { const g = AC.st && AC.st.gem; return g && typeof g === 'object' ? g : { has: false }; }
+function acGemLast(g) {
+  const l = g.last && typeof g.last === 'object' ? g.last : null;
+  if (!l) return '';
+  const when = Number(l.t) > 0 ? acWhen(Number(l.t)) + ' ' : '';
+  return l.ok ? ` · 마지막 연결 ${when}${(Number(l.ms) / 1000).toFixed(1)}초 (${String(l.model || '').slice(0, 30)})` : ` · 마지막 연결 실패 ${when}${String(l.why || '').slice(0, 40)}`;
+}
+function acRenderGem() {
+  const g = acGem(), s = acSet();
+  $('#acGemSum').textContent = !g.has ? '키 없음' : s.gem === false ? '꺼 둠' : '켜짐';
+  const recent = AC.gemMsg && Date.now() - AC.gemMsg.t < 90000 ? AC.gemMsg.text : '';   // 방금 한 연결 시험 결과는 잠시 그대로 보여 준다
+  if (!AC.gemBusy) $('#acGemOut').textContent = recent || (g.has ? `키 저장됨(${String(g.tail || '').slice(0, 8)})${acGemLast(g)}` : '키를 넣으면 켜져요. 키가 없으면 대화 규칙으로 대답해요.');
+  $('#acGemTest').disabled = !g.has || !!AC.gemBusy;
+  $('#acGemDel').disabled = !g.has;
+}
+function acGemSave() {
+  const n = acN(); if (!n) return;
+  if (typeof n.aiCallGemKey !== 'function') { toast('앱을 새 판으로 업데이트해야 써요'); return; }
+  const k = String($('#acGemKey').value || '').replace(/\s+/g, '');
+  if (!k) { toast('키를 붙여 넣으세요'); return; }
+  const r = acJson(acCall('aiCallGemKey', k), null);
+  if (!r || !r.ok) { toast('키 모양이 아니에요. AI 스튜디오에서 복사한 키를 그대로 붙여 넣으세요'); return; }
+  $('#acGemKey').value = '';
+  if (AC.st) AC.st.gem = r;
+  AC.gemMsg = null;
+  toast('키를 저장했어요. ‘연결 시험’을 눌러 보세요');
+  acRender();
+}
+function acGemDel() {
+  const n = acN(); if (!n || typeof n.aiCallGemKey !== 'function') return;
+  const r = acJson(acCall('aiCallGemKey', ''), null);
+  if (r && AC.st) AC.st.gem = r;
+  toast('키를 지웠어요. 이제 대화 규칙으로 대답해요');
+  acRender();
+}
+async function acGemTest() {
+  const n = acN(); if (!n || typeof n.aiCallGemTest !== 'function' || AC.gemBusy) return;
+  AC.gemBusy = true;
+  $('#acGemOut').textContent = '연결 시험 중… (몇 초 걸려요)';
+  acRenderGem();
+  const r = await nativeCall('aiCallGemTest', [], 20000);
+  AC.gemBusy = false;
+  AC.gemMsg = { t: Date.now(), text: r && r.ok
+    ? `연결됐어요 · ${(Number(r.ms) / 1000).toFixed(1)}초 · ${String(r.model || '')} — 시험 대답: “${String(r.say || '').slice(0, 80)}”`
+    : `연결 안 됨: ${String((r && (r.why || r.error)) || '알 수 없음').slice(0, 60)}${r && r.detail ? ' (' + String(r.detail).slice(0, 80) + ')' : ''}` };
+  acState();
+  acRender();
+}
 function acRenderSettings() {
   const s = acSet(), set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
   $('#acOn').checked = !!s.on;
@@ -3035,6 +3107,8 @@ function acRenderSettings() {
   set('#acRoute', s.route);
   $('#acJoinRow').hidden = s.route !== 'screen';
   $('#acJoin').checked = s.joinAuto !== false;
+  $('#acGemOn').checked = s.gem !== false;
+  acRenderGem();
   $('#acRouteHint').textContent = AC_ROUTE_HINT[s.route] || '';
   $('#acRouteTxt').textContent = AC_ROUTE_TXT[s.route] || '';
   $('#acVoiceNote').textContent = s.route === 'screen' ? '지금 받는 방법(삼성 통화 스크리닝)에서는 상대가 삼성 비서 목소리를 들어요. 여기서 고른 목소리는 대화 연습과 ‘폰 스피커로’ 받을 때 써요.' : '';
@@ -3125,7 +3199,8 @@ function acTraceText() {   // 붙여 넣어 보내기 좋은 한 덩어리: 앱 
   const lines = [`[핀포인트 AI 전화 비서 진행 기록] ${new Date().toLocaleString('ko-KR')}`,
     `앱 판 ${st.version || '?'} · 안드로이드 API ${st.api || '?'} · ${st.maker || ''}`,
     `설정: AI ${s.on ? '켜짐' : '꺼짐'} · 받는 방법 ${s.route} · ${s.wait}초 · 받을 전화 ${s.who} · 이어서 대답 ${s.joinAuto !== false ? '켜짐' : '꺼짐'} · 사람마다 다르게 ${acList(s.rules).length}명`,
-    `준비: 접근성 ${st.running ? '연결됨' : st.a11y ? '켜졌지만 연결 안 됨' : '꺼짐'} · 배터리 최적화 ${st.battOk ? '빠짐' : '걸림'} · 권한 없음: ${[...acReady(st).core, ...acReady(st).extra].join(',') || '없음'}`];
+    `준비: 접근성 ${st.running ? '연결됨' : st.a11y ? '켜졌지만 연결 안 됨' : '꺼짐'} · 배터리 최적화 ${st.battOk ? '빠짐' : '걸림'} · 권한 없음: ${[...acReady(st).core, ...acReady(st).extra].join(',') || '없음'}`,
+    `Gemini: ${s.gem === false ? '꺼 둠' : '켜짐'} · 키 ${acGem().has ? '있음' : '없음'}${acGemLast(acGem())}`];
   let tr = [];
   if (n && typeof n.aiCallTrace === 'function') tr = acList(acJson(acCall('aiCallTrace'), [])).filter(x => typeof x === 'string');
   lines.push('', '== 최근 진행 기록 ==', ...(tr.length ? tr : ['(없음)']));
@@ -3219,7 +3294,8 @@ function acRenderLog() {
       spam && !r.phishing ? acEl('span', { class: 'tag' }, typeof r.spamWhy === 'string' && r.spamWhy ? String(r.spamWhy).slice(0, 12) : '광고') : null,
       r.oneRing ? acEl('span', { class: 'tag' }, '원링') : null, r.skipped && !r.oneRing ? acEl('span', { class: 'tag' }, '받지 않음') : null,
       Number(r.known) > 0 ? acEl('span', { class: 'tag' }, `${Number(r.known) + 1}번째`) : null,
-      r.mode === 'record' ? acEl('span', { class: 'tag b' }, '녹음') : null, r.mode === 'screen' ? acEl('span', { class: 'tag b' }, '스크리닝') : null];
+      r.mode === 'record' ? acEl('span', { class: 'tag b' }, '녹음') : null, r.mode === 'screen' ? acEl('span', { class: 'tag b' }, '스크리닝') : null,
+      r.by === 'gemini' ? acEl('span', { class: 'tag b' }, 'Gemini') : null];
     const li = acEl('li', { class: cls },
       acEl('div', { class: 'ac-meta' }, acEl('span', { text: [acWhen(r.t), who, kind, Number(r.sec) > 0 ? `${Math.round(Number(r.sec))}초` : ''].filter(Boolean).join(' · ') }), tags),
       acEl('div', { class: 'ac-sum', text: String(r.summary || '').replace(/^(\[[^\]]{1,10}\]\s*)+/, '') }));   // [급함] 같은 머리표는 꼬리표로 보여 준다
@@ -3349,6 +3425,10 @@ async function acStepAct(act) {
     acRender();
   } else if (act === 'a11y' || act === 'app' || act === 'callset' || act === 'battery') {
     acCall('aiCallOpen', act);
+  } else if (act === 'gem') {
+    const sec = $('#acGemSec');
+    sec.open = true;
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (act === 'route-screen') {
     acSave({ route: 'screen' });
     toast('삼성 통화 스크리닝으로 받아요. 전화 앱의 통화 스크리닝을 켜 두세요', 4000);
@@ -3401,13 +3481,14 @@ async function acShowAudio(btn) {
     a.play().catch(() => { /* 사람이 눌러서 튼다 */ });
   } catch (e) { toast('녹음 파일을 열지 못했어요(지워졌거나 남기지 않음)'); }
 }
-function acChatShow(who, text) {
+function acChatShow(who, text, tag) {
   if (!text) return;
-  $('#acChatLines').append(acEl('li', { class: who }, acEl('small', { text: who === 'ai' ? 'AI' : '상대' }), text));
+  $('#acChatLines').append(acEl('li', { class: who }, acEl('small', { text: (who === 'ai' ? 'AI' : '상대') + (tag ? ' · ' + tag : '') }), text));
 }
 function acChatSay(r) {
-  if (!r || r.ok === false) { toast('대답을 만들지 못했어요'); return; }
-  acChatShow('ai', r.say || (r.end ? '(말없이 끊음)' : ''));
+  if (!r || r.ok === false) { toast('대답을 만들지 못했어요'); for (const id of ['#acChatIn', '#acChatSend', '#acChatSilent']) $(id).disabled = !AC.chat || AC.chatEnd; return; }
+  const tag = r.by === 'gemini' ? `Gemini ${(Number(r.ms) / 1000).toFixed(1)}초` : r.why ? `대화 규칙(Gemini ${String(r.why).slice(0, 20)})` : '';
+  acChatShow('ai', r.say || (r.end ? '(말없이 끊음)' : ''), tag);
   if ($('#acChatVoice').checked && r.say) acPreviewSay(r.say);
   AC.chatEnd = !!r.end;
   $('#acChatSum').textContent = (r.end ? '통화 끝 · ' : '') + '요약: ' + (r.summary || '');
@@ -3421,13 +3502,23 @@ function acChatStart() {
   const who = String($('#acChatWho').value || '').trim();
   acChatSay(acJson(acCall('aiCallChat', 'start', JSON.stringify({ who, as: who ? 'contact' : $('#acChatAs').value })), null));
 }
-function acChatSend(silent) {
-  const n = acN(); if (!n || !AC.chat || AC.chatEnd) return;
+async function acChatSend(silent) {
+  const n = acN(); if (!n || !AC.chat || AC.chatEnd || AC.chatBusy) return;
   const t = String($('#acChatIn').value || '').trim();
   if (!silent && !t) return;
   if (silent) acChatShow('caller', '(아무 말 없음)'); else acChatShow('caller', t);
   $('#acChatIn').value = '';
-  acChatSay(acJson(acCall('aiCallChat', silent ? 'silence' : 'say', silent ? '' : t), null));
+  const cmd = silent ? 'silence' : 'say', text = silent ? '' : t;
+  if (typeof n.aiCallChatAI === 'function' && acGem().has && acSet().gem !== false) {   // Gemini가 대답(몇 초 걸린다)
+    AC.chatBusy = true;
+    for (const id of ['#acChatIn', '#acChatSend', '#acChatSilent']) $(id).disabled = true;
+    $('#acChatSum').textContent = 'Gemini가 대답을 짓는 중…';
+    const r = await nativeCall('aiCallChatAI', [cmd, text], 15000);
+    AC.chatBusy = false;
+    acChatSay(r);
+    return;
+  }
+  acChatSay(acJson(acCall('aiCallChat', cmd, text), null));
 }
 // ---- 스팸 번호 ----
 function acSpamArr(raw) {   // [{number, why, count, last, user, kind}] 가운데 멀쩡한 것만
@@ -3600,6 +3691,11 @@ function acInit() {
   });
   $('#acVoiceScan').onclick = acVoiceScan;
   $('#acJoin').onchange = e => acSave({ joinAuto: e.target.checked });
+  $('#acGemOn').onchange = e => acSave({ gem: e.target.checked });
+  $('#acGemSave').onclick = acGemSave;
+  $('#acGemDel').onclick = acGemDel;
+  $('#acGemTest').onclick = acGemTest;
+  $('#acGemKey').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); acGemSave(); } });
   $('#acSpam').addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) acSpamForget(b.getAttribute('data-forget')); });
   for (const [id, key] of [['#acOwner', 'owner'], ['#acStatus', 'status']]) $(id).addEventListener('change', e => { acSave({ [key]: String(e.target.value || '').trim() }); e.target.value = acSet()[key]; AC.lines = acArr(acCall('aiCallLines')); acRenderLines(); });
   for (const [id, key, out] of [['#acPitch', 'pitch', '#acPitchOut'], ['#acRate', 'rate', '#acRateOut']]) {
