@@ -4901,6 +4901,40 @@ final class ScreenChat {
         return null;
     }
 
+    // 폰을 쓰는 중에 온 전화는 화면 위쪽 작은 팝업으로 뜬다(통화 어시스트 단추가 없다). 팝업의 이름·번호 줄을 누르면 전체 화면으로 열린다.
+    // 받기·거절·메시지 단추(와 이름 없는 작은 단추) 위는 절대 누르지 않는다
+    private static final Pattern POPUP_NO = Pattern.compile("받기|수락|거절|메시지|문자|답장|끊기|종료|answer|accept|decline|reject|message|reply|end|sms", Pattern.CASE_INSENSITIVE);
+
+    /** 작은 팝업으로 울릴 때 눌러서 전체 화면으로 열 줄(이름·번호). 팝업이 아니거나 안전하게 누를 곳이 없으면 null */
+    static Item popupTapTarget(List<Item> items, int w, int h) {
+        if (findScreenButton(items) != null) return null;
+        int n = 0, bottom = 0;
+        List<Item> danger = new ArrayList<>();
+        for (Item it : items) {
+            if (!callPkg(it.pkg)) continue;
+            n++;
+            bottom = Math.max(bottom, it.b);
+            String lb = it.label(), id = it.id.toLowerCase(java.util.Locale.ROOT);
+            boolean small = it.r - it.l < w * 0.45;
+            if (it.clickable && (POPUP_NO.matcher(lb).find() || POPUP_NO.matcher(id).find() || (lb.trim().isEmpty() && small))) danger.add(it);
+        }
+        if (n == 0 || bottom > h * 0.45 || danger.isEmpty()) return null;   // 전화 화면이 아래까지 있거나(팝업 아님) 받기·거절 단추가 안 보인다
+        Item best = null;
+        for (Item it : items) {
+            if (!callPkg(it.pkg) || it.editable) continue;
+            String lb = it.text.trim();
+            if (lb.isEmpty() || lb.length() > 40 || POPUP_NO.matcher(lb).find() || POPUP_NO.matcher(it.id).find()) continue;
+            if (it.cls.contains("Button") || it.cls.contains("Image") || it.b - it.t > h * 0.12 || it.r - it.l < 8) continue;
+            int cx = (it.l + it.r) / 2, cy = (it.t + it.b) / 2;
+            boolean hit = false;
+            for (Item d : danger) {
+                if (cx >= d.l - 12 && cx <= d.r + 12 && cy >= d.t - 12 && cy <= d.b + 12) { hit = true; break; }
+            }
+            if (!hit && (best == null || it.t < best.t)) best = it;
+        }
+        return best;
+    }
+
     /** '통화 어시스트'처럼 누르면 고르는 창이 뜰 수 있는 단추인가 */
     static boolean isAssist(Item it) {
         if (it == null) return false;
@@ -5127,7 +5161,7 @@ final class ScreenDriver {
         static final String SET_TEXT = "setText", PASTE = "paste", CLICK = "click", IME = "ime", SHOW = "show", WAKE = "wake", HANG_UP = "hangUp", FINISH = "finish";
         final String kind;
         final int idx;       // 화면 요소 번호(ScreenChat.Item.idx)
-        final int climb;     // 누를 수 없으면 몇 단계 위 부모까지 올라가 누를지
+        final int climb;     // 누를 수 없으면 몇 단계 위 부모까지 올라가 누를지(-1: 화면을 직접 먼저 누른다)
         final String text;   // 넣을 글 · 끝난 까닭
 
         Act(String kind, int idx, int climb, String text) {
@@ -5368,7 +5402,9 @@ final class ScreenDriver {
                 note("15초 동안 스크리닝 화면을 못 봄");
                 // 이 앱이 단추를 눌렀는데 그 화면이 한 번도 안 보였다: 보통 통화로 받아진 것일 수 있어 끊는다(상대가 아무도 없는 전화를 붙들지 않게).
                 // 다만 알림 같은 곳에 스크리닝 표시가 있거나 삼성이 스스로 받은 통화면 끊지 않고 물러난다
-                if (clicked && !ScreenChat.markAnywhere(items)) end(acts, Act.HANG_UP, "통화 스크리닝 화면이 안 보여서 끊음");
+                boolean callUi = false;   // 전화 화면을 읽을 수는 있었나(화면이 꺼졌거나 아무것도 못 읽었으면 끊지 않는다: 상대를 잘못 끊지 않게)
+                for (ScreenChat.Item it : items) if (ScreenChat.callPkg(it.pkg)) { callUi = true; break; }
+                if (clicked && screenOn && callUi && !ScreenChat.markAnywhere(items)) end(acts, Act.HANG_UP, "통화 스크리닝 화면이 안 보여서 끊음");
                 else end(acts, Act.FINISH, "통화 스크리닝 화면을 읽지 못함");
                 return acts;
             }
@@ -5563,7 +5599,7 @@ final class ScreenDriver {
                 confirms++;
                 diag.put("confirm", cf.label());
                 note("‘" + shortLabel(cf.label()) + "’ 누름(확인 창)");
-                acts.add(new Act(Act.CLICK, cf.idx, 0, "confirm"));
+                acts.add(new Act(Act.CLICK, cf.idx, confirms == 2 ? -1 : 0, "confirm"));   // 두 번째는 화면을 직접
                 return;
             }
         }
@@ -5576,7 +5612,8 @@ final class ScreenDriver {
                 reveals++;
                 diag.put("reveal", rv.label());
                 note("‘" + shortLabel(rv.label()) + "’ 누름" + (reveals > 1 ? " · " + reveals + "번째" : "") + " (AI가 글로 대답하려고)");
-                acts.add(new Act(Act.CLICK, rv.idx, rv.clickable ? 0 : 1, "reveal"));
+                // 두 번째는 화면을 직접 먼저 누른다(climb -1): 접근성 누르기를 '됐다'고 답하고 말없이 무시하는 단추가 있다
+                acts.add(new Act(Act.CLICK, rv.idx, reveals == 2 ? -1 : rv.clickable ? 0 : 1, "reveal"));
                 return;
             }
             if (!revealMissNoted && now - uiSeenAt > 6000) {
@@ -5597,9 +5634,10 @@ final class ScreenDriver {
     /** 삼성 비서가 안내(와 질문)를 다 읽었을 때. 상대가 먼저 말했으면 바로(그 말에 AI가 대답해야 한다) */
     private long takeAt() {
         if (chat.callerSeen > 0) return uiSeenAt;
+        long cap = uiSeenAt + 10000;   // 삼성 비서가 같은 질문을 되풀이해도 10초 뒤에는 AI가 넘겨받는다(안 그러면 끝없이 기다린다)
         long busy = chat.assistBusyUntil();   // 삼성 비서의 마지막 말(글이 늘어나며 뜨면 늘어난 만큼)
-        if (busy >= 0) return Math.max(uiSeenAt + 1500, busy);
-        if (chat.firstUsAt >= 0) return Math.max(uiSeenAt + 1500, chat.firstUsAt + 1200 + Math.min(chat.firstUsLen, 80) * 150L);
+        if (busy >= 0) return Math.min(cap, Math.max(uiSeenAt + 1500, busy));
+        if (chat.firstUsAt >= 0) return Math.min(cap, Math.max(uiSeenAt + 1500, chat.firstUsAt + 1200 + Math.min(chat.firstUsLen, 80) * 150L));
         return uiSeenAt + 3500;
     }
 
@@ -5722,7 +5760,7 @@ final class ScreenDriver {
                 if (send != null) acts.add(new Act(Act.CLICK, send.idx, 1, "send"));
                 else if (input != null) {
                     acts.add(new Act(Act.IME, input.idx, 0, null));
-                    sendTries = 2;
+                    sendTries = 3;
                     diag.put("sendHow", "ime");
                 }
                 return;
@@ -5740,8 +5778,20 @@ final class ScreenDriver {
                 speakUntil = now + 1500 + sending.length() * 170L;   // 삼성 비서가 읽는 동안(한국어 초당 5~6자, 넉넉히)
                 if (ending) endAt = speakUntil + 800;
                 sending = null;
-            } else if (now - sendAt > 1500 && sendTries == 1) {   // 보내기를 눌러도 그대로: 키보드의 보내기(엔터)
+            } else if (now - sendAt > 1500 && sendTries == 1) {   // 보내기를 눌러도 그대로: 이번에는 보내기 단추를 화면에서 직접 누른다(누르기를 말없이 무시하는 단추)
                 sendTries = 2;
+                sendAt = now;
+                ScreenChat.Item send = ScreenChat.findSend(items, input);
+                if (send != null) {
+                    acts.add(new Act(Act.CLICK, send.idx, -1, "send"));
+                    diag.put("sendHow", "tap");
+                } else {
+                    sendTries = 3;
+                    acts.add(new Act(Act.IME, input.idx, 0, null));
+                    diag.put("sendHow", "ime");
+                }
+            } else if (now - sendAt > 1500 && sendTries == 2) {   // 그래도 그대로: 키보드의 보내기(엔터)
+                sendTries = 3;
                 sendAt = now;
                 acts.add(new Act(Act.IME, input.idx, 0, null));
                 diag.put("sendHow", "ime");
@@ -6764,7 +6814,12 @@ public class CallAssistService extends AccessibilityService {
     private long ringAt;                       // 벨이 울리기 시작한 때(원링 알아보기)
     private boolean spamChecked, spamHandled;   // 이번 벨에서 스팸 번호를 확인했나 · 스팸이라 받지 않기로 했나
     private boolean ruleChecked;                 // 이번 벨에서 '사람마다 다르게'를 번호로 확인했나
-    private Runnable answerTask, answerCheck;
+    private Runnable answerTask, answerCheck, pressCheckTask;
+    private boolean ringInSessionPosted;       // 스크리닝 통화 중에 울린 벨을 볼 일을 예약했다
+    private String ringInSessionNumber;        // 그 벨의 번호
+    private boolean popupSeen;                 // 이번 벨이 작은 팝업으로 떠 있었다(통화 어시스트 단추가 없다)
+    private long choiceClickAt;                // 고르는 창에서 항목을 누른 때
+    private boolean reRingHeld;                // 방금 스크리닝한 전화가 다시 울린 것으로 보고 안 누르는 중(번호가 다르면 새 전화로 받는다)
     private boolean answering;
     private boolean screenAnswer;              // 이번에는 '통화 스크리닝' 단추를 눌러 받았다(이어지면 화면으로 대화한다)
     private Runnable joinWatch;                // 삼성이 스스로 스크리닝한 통화인지 지켜본다
@@ -7037,8 +7092,14 @@ public class CallAssistService extends AccessibilityService {
         if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
             Session cur = session;
             if (cur != null && cur.viaScreen && !cur.practice) {   // 스크리닝으로 통화하는 중에 벨: 삼성 비서가 나에게 연결하는 중(모의 벨)일 수 있다
-                if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) t("스크리닝 중에 벨이 울림(삼성 비서가 나에게 연결하는 중일 수 있어요) · AI는 계속 들어요");
+                if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) t("스크리닝 중에 벨이 울림(삼성 비서가 나에게 연결하는 중일 수 있어요) · 새 전화인지 화면으로 봐요");
                 lastState = state;
+                if (!ringInSessionPosted) {
+                    ringInSessionPosted = true;
+                    ringInSessionNumber = null;   // 앞 벨의 번호가 남지 않게
+                    main.postDelayed(() -> ringInSession(cur, 1), 1500);
+                }
+                if (number != null && !number.trim().isEmpty()) ringInSessionNumber = number;
                 return;
             }
             if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState) && screenEndAt > 0 && SystemClock.elapsedRealtime() - screenEndAt < 45000
@@ -7049,6 +7110,7 @@ public class CallAssistService extends AccessibilityService {
                 ringNumber = number != null && !number.trim().isEmpty() ? number : screenEndNumber;
                 answering = false;
                 screenAnswer = false;
+                reRingHeld = true;
                 t("방금 스크리닝한 전화가 다시 울려요(삼성 비서가 나에게 연결하는 벨로 봄) · AI는 다시 누르지 않아요");
                 setLive(null, "삼성 비서가 연결하는 전화예요 · 받으면 바로 통화돼요");
                 return;
@@ -7056,6 +7118,12 @@ public class CallAssistService extends AccessibilityService {
             boolean hadNumber = ringNumber != null && !ringNumber.trim().isEmpty();
             if (number != null && !number.isEmpty()) ringNumber = number;   // 번호는 두 번째 방송에만 올 때가 있다
             if (TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) {
+                if (reRingHeld && number != null && !number.trim().isEmpty() && screenEndNumber != null && !screenEndNumber.trim().isEmpty() && !sameNumber(number, screenEndNumber)) {
+                    reRingHeld = false;   // 번호 없이 먼저 온 소식만 보고 '다시 울림'으로 봤는데, 번호가 다르다: 다른 사람의 새 전화
+                    t("번호가 앞 통화와 달라 새 전화로 받아요");
+                    startRing();
+                    return;
+                }
                 if (!hadNumber && ringNumber != null && !ringNumber.trim().isEmpty())
                     t("번호 받음 · " + (lookupName(ringNumber) != null ? "연락처에 있음" : "연락처에 없음"));
                 applyRuleLate();
@@ -7063,24 +7131,25 @@ public class CallAssistService extends AccessibilityService {
                 return;
             }
             boolean busy = TelephonyManager.EXTRA_STATE_OFFHOOK.equals(lastState);   // 통화 중에 온 두 번째 전화는 건드리지 않는다
+            if (busy) {   // '연결됨'이 남아 있어도 소리 모드가 벨 · 보통이면 통화 중이 아니다(끝남 소식을 놓쳤다): 새 전화로 받는다
+                int m = audioMode();
+                if (m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_NORMAL) {
+                    busy = false;
+                    t("앞 통화의 ‘연결됨’ 상태가 남아 있었지만 지금은 통화 중이 아니라 새 전화로 받아요");
+                }
+            }
             lastState = state;
             if (busy) {
                 t("통화 중에 다른 전화가 옴 · 건드리지 않아요");
                 return;
             }
-            callTrace.clear();
-            screenClickAt = 0;
-            t("벨 울림 · 번호 " + (ringNumber != null && !ringNumber.trim().isEmpty() ? (lookupName(ringNumber) != null ? "있음(연락처)" : "있음(연락처에 없음)") : "아직 없음") + " · " + screenState());
-            ringAt = SystemClock.elapsedRealtime();
-            spamChecked = spamHandled = ruleChecked = false;
-            if (session != null && session.practice) session.finish("전화가 와서 연습을 멈춤");
-            if (selfTest != null) selfTest.cancel();
-            onRingStart();
-            checkRingSpam();
+            startRing();
             return;
         }
         String prev = lastState;
         lastState = state;
+        ringInSessionPosted = false;
+        reRingHeld = false;
         if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state)) {
             cancelAnswer();
             boolean ourClick = screenClickAt > 0 && SystemClock.elapsedRealtime() - screenClickAt < 20000;   // 단추를 누르고 늦게 이어졌어도 이 앱이 시작한 것
@@ -7200,6 +7269,53 @@ public class CallAssistService extends AccessibilityService {
         if (x.length() < 4 || y.length() < 4) return false;
         String tx = x.length() > 8 ? x.substring(x.length() - 8) : x, ty = y.length() > 8 ? y.substring(y.length() - 8) : y;
         return tx.equals(ty);
+    }
+
+    /** 새로 울리는 전화를 맡는다: 기다렸다가 통화 스크리닝 단추를 누를 준비 */
+    private void startRing() {
+        callTrace.clear();
+        cancelAnswer();
+        screenClickAt = 0;
+        answering = false;
+        screenAnswer = false;
+        popupSeen = false;
+        choiceClickAt = 0;
+        reRingHeld = false;
+        t("벨 울림 · 번호 " + (ringNumber != null && !ringNumber.trim().isEmpty() ? (lookupName(ringNumber) != null ? "있음(연락처)" : "있음(연락처에 없음)") : "아직 없음") + " · " + screenState());
+        ringAt = SystemClock.elapsedRealtime();
+        spamChecked = spamHandled = ruleChecked = false;
+        if (session != null && session.practice) session.finish("전화가 와서 연습을 멈춤");
+        if (selfTest != null) selfTest.cancel();
+        onRingStart();
+        checkRingSpam();
+    }
+
+    /**
+     * 스크리닝으로 통화하는 중에 벨이 울렸다. 보통은 삼성 비서가 나에게 연결하는 벨이라 그대로 둔다.
+     * 그런데 앞 통화가 이미 끊겼거나(살아 있는지 본 결과), 폰이 통화 상태를 안 알려 주는데 화면에 새 전화(통화 어시스트 단추)가 보이면
+     * 앞 AI 통화를 정리하고 새 전화로 받는다(그대로 두면 새 전화를 AI가 받지 않는다)
+     */
+    private void ringInSession(Session cur, int attempt) {
+        if (session != cur || cur.stopped || !TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) return;
+        boolean fresh = false;
+        try {
+            List<ScreenChat.Item> items = snap().items;
+            ScreenChat.Item b = ScreenChat.findScreenButton(items);
+            fresh = b != null && ScreenChat.isAssist(b) && !ScreenChat.screeningSign(items);
+        } catch (Throwable e) { /* 화면을 못 읽음 */ }
+        boolean stale = cur.deadTicks > 0 || (fresh && !Boolean.TRUE.equals(cur.aliveAtStart));
+        if (!stale) {
+            if (attempt < 3) main.postDelayed(() -> ringInSession(cur, attempt + 1), 2000);
+            else t("스크리닝 중 벨: 삼성 비서가 나에게 연결하는 벨로 봐요 · AI는 계속 들어요");
+            return;
+        }
+        t("스크리닝 중 벨인데 " + (cur.deadTicks > 0 ? "앞 통화는 끊겼어요" : "새 전화 화면(통화 어시스트 단추)이 보여요") + " → 앞 AI 통화를 정리하고 새 전화로 받아요");
+        cur.finish("다음 전화가 와서 정리");
+        screenEndAt = 0;
+        if (ringInSessionNumber != null && !ringInSessionNumber.trim().isEmpty()) ringNumber = ringInSessionNumber;
+        ringInSessionNumber = null;
+        lastState = TelephonyManager.EXTRA_STATE_RINGING;
+        startRing();
     }
 
     private void onRingStart() {
@@ -7343,7 +7459,8 @@ public class CallAssistService extends AccessibilityService {
     private void cancelAnswer() {
         if (answerTask != null) main.removeCallbacks(answerTask);
         if (answerCheck != null) main.removeCallbacks(answerCheck);
-        answerTask = answerCheck = null;
+        if (pressCheckTask != null) main.removeCallbacks(pressCheckTask);
+        answerTask = answerCheck = pressCheckTask = null;
     }
 
     private void tryAnswer() {
@@ -7419,40 +7536,100 @@ public class CallAssistService extends AccessibilityService {
         }
         Snap sn = snap();
         ScreenChat.Item btn = ScreenChat.findScreenButton(sn.items);
-        boolean clicked = btn != null && clickSmall(sn.node(btn.idx), sn);
-        if (btn != null && !clicked) t("‘" + btn.label() + "’ 단추는 찾았는데 누르지 못함(" + n + "번째)");
+        boolean clicked = false, tapped = false;
+        if (btn != null) {
+            clicked = clickSmall(sn.node(btn.idx), sn);
+            if (!clicked) {   // 접근성 누르기를 받지 않는 단추: 손가락처럼 그 자리를 누른다
+                tapped = tapNode(sn.node(btn.idx));
+                clicked = tapped;
+            }
+            if (!clicked) t("‘" + btn.label() + "’ 단추는 찾았는데 누르지 못함(" + n + "번째)");
+        }
         if (clicked) {
-            answering = true;
-            screenAnswer = true;
-            answeredBy = "screen";
-            screenClickAt = SystemClock.elapsedRealtime();
-            boolean assist = ScreenChat.isAssist(btn);   // '통화 어시스트': 바로 시작되거나 고르는 창이 뜬다
-            t("‘" + btn.label() + "’ 누름" + (assist ? " → 고르는 창이 뜨면 고를게요" : ""));
-            if (assist) main.postDelayed(() -> screenChoiceTry(1), 700);
-            answerCheck = () -> {   // 통화가 이어지지 않으면 실패로 남긴다(그때 화면을 남겨 고르는 창의 이름도 알 수 있게)
-                answerCheck = null;
-                if (answering && TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) {
-                    answering = false;
-                    screenAnswer = false;
-                    t("누른 뒤 " + (assist ? 10 : 5) + "초가 지나도 통화가 이어지지 않음");
-                    failedRecord(lookupName(ringNumber), "‘" + btn.label() + "’ 단추를 눌렀는데 통화 스크리닝이 시작되지 않았어요", snap());
-                }
-            };
-            main.postDelayed(answerCheck, assist ? 10000 : 5000);
+            pressed(btn, tapped, 1);
             return;
         }
-        if (btn == null) t("통화 스크리닝 단추 없음(" + n + "번째) · 보이는 앱: " + appsOf(sn));
-        if (n == 1) {
+        ScreenChat.Item pop = btn == null ? ScreenChat.popupTapTarget(sn.items, sn.w, sn.h) : null;
+        if (pop != null) popupSeen = true;
+        if (btn == null) t("통화 스크리닝 단추 없음(" + n + "번째)" + (pop != null ? " · 작은 팝업으로 떠 있어요" : "") + " · 보이는 앱: " + appsOf(sn));
+        if (n == 1 || n == 5 || n == 9) {
             showInCall();   // 헤드업 알림으로만 떠 있으면 단추가 없다: 전화 화면을 앞으로
             t("전화 화면을 앞으로 가져옴");
         }
-        if (n < 4) {
+        if (pop != null && (n == 2 || n == 6 || n == 10)) {   // 폰을 쓰는 중이라 작은 팝업: 이름 줄을 눌러 전체 화면으로 연다(받기·거절 위는 안 누름)
+            boolean ok = tapNode(sn.node(pop.idx));
+            t(ok ? "팝업의 이름 줄을 눌러 전체 화면으로 열어 봤어요" : "팝업을 누르지 못했어요");
+        }
+        if (n < 12) {
             main.postDelayed(() -> {
                 try { screenClickTry(n + 1); } catch (Throwable e) { t("오류(단추 누르기): " + errText(e)); }
             }, 700);
             return;
         }
-        failedRecord(lookupName(ringNumber), "받지 않음: 전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 전화 앱 → ⋮ → 설정 → 통화 스크리닝이 켜져 있는지 보세요", sn);
+        failedRecord(lookupName(ringNumber), popupSeen
+            ? "받지 않음: 폰을 쓰는 중이라 전화가 화면 위 작은 팝업으로 떠서 ‘통화 어시스트’ 단추가 없었어요. 전화 앱 → ⋮ → 설정 → ‘앱 사용 중 수신 전화 화면’을 ‘전체 화면’으로 바꾸면 늘 받아요"
+            : "받지 않음: 전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 전화 앱 → ⋮ → 설정 → 통화 스크리닝이 켜져 있는지 보세요", sn);
+    }
+
+    /** 스크리닝 단추를 눌렀다: 고르는 창을 보고, 그대로 울리면 다시 누르고, 10초 안에 이어지지 않으면 실패로 남긴다 */
+    private void pressed(ScreenChat.Item btn, boolean tapped, int attempt) {
+        answering = true;
+        screenAnswer = true;
+        answeredBy = "screen";
+        screenClickAt = SystemClock.elapsedRealtime();
+        boolean assist = ScreenChat.isAssist(btn);   // '통화 어시스트': 바로 시작되거나 고르는 창이 뜬다
+        t("‘" + btn.label() + "’ " + (tapped ? "화면을 직접 눌렀어요" : "누름") + (attempt > 1 ? "(" + attempt + "번째)" : "") + (assist ? " → 고르는 창이 뜨면 고를게요" : ""));
+        if (assist) main.postDelayed(() -> screenChoiceTry(1), 700);
+        if (answerCheck != null) main.removeCallbacks(answerCheck);
+        answerCheck = () -> {   // 통화가 이어지지 않으면 실패로 남긴다(그때 화면을 남겨 고르는 창의 이름도 알 수 있게)
+            answerCheck = null;
+            if (answering && TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) {
+                answering = false;
+                screenAnswer = false;
+                t("누른 뒤 " + (assist ? 10 : 5) + "초가 지나도 통화가 이어지지 않음");
+                failedRecord(lookupName(ringNumber), "‘" + btn.label() + "’ 단추를 " + attempt + "번 눌렀는데 통화 스크리닝이 시작되지 않았어요", snap());
+            }
+        };
+        main.postDelayed(answerCheck, assist ? 10000 : 5000);
+        if (pressCheckTask != null) main.removeCallbacks(pressCheckTask);
+        pressCheckTask = () -> pressCheck(attempt);
+        main.postDelayed(pressCheckTask, assist ? 3500 : 2500);
+    }
+
+    /** 누른 뒤에도 그대로 울리고 단추도 그대로다: 누르기를 말없이 무시하는 단추라 번갈아(화면 직접 · 접근성) 다시 누른다. 세 번까지 */
+    private void pressCheck(int attempt) {
+        pressCheckTask = null;
+        if (!answering || !screenAnswer || session != null || !TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) return;   // 이어졌거나 끊겼다
+        try {
+            Snap s2 = snap();
+            if (audioMode() == 4 || ScreenChat.screeningSign(s2.items)) return;   // 스크리닝은 시작됐다(소식만 늦다)
+            ScreenChat.Item ch = ScreenChat.findScreenChoice(s2.items);
+            if (ch != null) {   // 고르는 창이 떠 있다: 이미 고른 지 1.5초가 지났는데 그대로면 화면을 직접 누른다
+                if (choiceClickAt > 0 && SystemClock.elapsedRealtime() - choiceClickAt > 1500 && attempt < 3) {
+                    boolean ok = tapNode(s2.node(ch.idx));
+                    t("고르는 창이 그대로라 ‘" + ch.label() + "’을(를) 화면에서 직접 " + (ok ? "눌렀어요" : "누르지 못했어요"));
+                    choiceClickAt = SystemClock.elapsedRealtime();
+                }
+                if (attempt < 3) {
+                    pressCheckTask = () -> pressCheck(attempt + 1);
+                    main.postDelayed(pressCheckTask, 2500);
+                }
+                return;
+            }
+            if (attempt >= 3) return;   // 실패 기록은 answerCheck가 남긴다
+            ScreenChat.Item b2 = ScreenChat.findScreenButton(s2.items);
+            if (b2 == null) return;   // 단추가 사라졌다: 무언가 열렸다
+            boolean tap = attempt % 2 == 1;
+            boolean ok = tap ? tapNode(s2.node(b2.idx)) : clickSmall(s2.node(b2.idx), s2);
+            if (!ok) {
+                t("눌렀는데 그대로라 다시 누르려 했지만 못 눌렀어요");
+                return;
+            }
+            t("‘" + b2.label() + "’을(를) 눌렀는데 그대로 울려서 다시 눌렀어요");
+            pressed(b2, tap, attempt + 1);
+        } catch (Throwable e) {
+            t("오류(다시 누르기): " + errText(e));
+        }
     }
 
     /** 화면에 보이는 앱들(진행 기록용, 짧게) */
@@ -7469,8 +7646,12 @@ public class CallAssistService extends AccessibilityService {
         try {
             Snap sn = snap();
             ScreenChat.Item c = ScreenChat.findScreenChoice(sn.items);
-            if (c != null && clickRow(sn.node(c.idx), sn)) {
-                t("고르는 창에서 ‘" + c.label() + "’ 고름");
+            boolean byTap = false;
+            boolean ok = c != null && clickRow(sn.node(c.idx), sn);
+            if (c != null && !ok && n >= 2) ok = byTap = tapNode(sn.node(c.idx));   // 접근성 누르기를 안 받으면 화면을 직접
+            if (ok) {
+                choiceClickAt = SystemClock.elapsedRealtime();
+                t("고르는 창에서 ‘" + c.label() + "’ 고름" + (byTap ? "(화면을 직접 눌렀어요)" : ""));
                 return;
             }
             if (c != null && n == 1) t("고르는 창의 ‘" + c.label() + "’을(를) 누르지 못함");
@@ -7868,12 +8049,16 @@ public class CallAssistService extends AccessibilityService {
 
     /** 화면(통화 화면·알림)에서 글자가 정확히 같은 버튼을 찾아 누른다. toggleOn이면 이미 켜져 있을 때 누르지 않는다 */
     private boolean clickWord(String[] words, boolean toggleOn) {
-        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        List<AccessibilityNodeInfo> roots = new ArrayList<>(), others = new ArrayList<>();
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
-                if (r != null) roots.add(r);
+                if (r == null) continue;
+                CharSequence pk = r.getPackageName();
+                if (pk != null && ScreenChat.callPkg(pk.toString())) roots.add(r);   // 전화 앱 창을 먼저 읽는다(다른 앱 화면이 길면 읽는 한도에 걸린다)
+                else others.add(r);
             }
+            roots.addAll(others);
         } catch (Exception e) { /* 창 목록을 못 읽으면 지금 창만 */ }
         try {
             AccessibilityNodeInfo active = getRootInActiveWindow();
@@ -7941,12 +8126,16 @@ public class CallAssistService extends AccessibilityService {
             sn.w = 1080;
             sn.h = 2340;
         }
-        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        List<AccessibilityNodeInfo> roots = new ArrayList<>(), others = new ArrayList<>();
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
-                if (r != null) roots.add(r);
+                if (r == null) continue;
+                CharSequence pk = r.getPackageName();
+                if (pk != null && ScreenChat.callPkg(pk.toString())) roots.add(r);   // 전화 앱 창을 먼저 읽는다(다른 앱 화면이 길면 읽는 한도에 걸린다)
+                else others.add(r);
             }
+            roots.addAll(others);
         } catch (Exception e) { /* 창 목록을 못 읽으면 지금 창만 */ }
         if (roots.isEmpty()) {
             try {
@@ -8698,6 +8887,14 @@ public class CallAssistService extends AccessibilityService {
                 screenEndAt = SystemClock.elapsedRealtime();
                 screenEndNumber = number;
                 screenClickAt = 0;
+                final long endAt0 = screenEndAt;
+                main.postDelayed(() -> {
+                    if (screenEndAt != endAt0 || TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) return;
+                    if (!callAlive()) {
+                        screenEndAt = 0;
+                        t("앞 통화가 완전히 끝남 · 다음 전화는 바로 다시 걸어도 새 전화로 받아요");
+                    }
+                }, 2500);
                 if (number != null && !number.trim().isEmpty()) AiCall.noteRing(CallAssistService.this, number);   // 3분 안에 또 걸면 '다시 건 전화'
                 if (ringNumber != null) lastRingNumber = ringNumber;
                 ringNumber = null;   // 다음 전화의 첫 소식에 번호가 없어도 이 번호로 보지 않게
@@ -8968,6 +9165,14 @@ public class CallAssistService extends AccessibilityService {
                     case ScreenDriver.Act.PASTE:
                         return pasteInto(n, a.text);
                     case ScreenDriver.Act.CLICK: {
+                        if (a.climb < 0) {   // 앞서 누른 것이 말없이 무시됐다: 이번에는 화면을 직접 먼저
+                            if (tapNode(n)) {
+                                t("AI: ‘" + a.text + "’ 다시 누르기 · 화면을 직접 눌렀어요");
+                                AiCall.put(diag, "tap_" + a.text, "again");
+                                return true;
+                            }
+                            return clickNode(n, 1);
+                        }
                         if (clickNode(n, a.climb)) return true;
                         // 접근성 '누르기'를 안 받는 단추가 있다(실제 갤럭시의 '텍스트 통화'): 그 자리를 손가락처럼 눌러 본다
                         String why = clickWhy(n);

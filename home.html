@@ -3002,7 +3002,8 @@ function acRenderSteps() {
   if (route === 'screen') {   // 삼성 통화 스크리닝: 단추를 찾았나 · 대답을 보냈나
     const scr = AC.log.filter(x => x && x.diag && x.diag.via === 'screen');
     const sent = scr.find(x => Number(x.diag.sent) > 0);
-    const noBtn = AC.log.find(x => x && x.failed && /통화 스크리닝|AI를 시작하지 못했어요/.test(String(x.summary || '')));
+    const noBtn = AC.log.find(x => x && x.failed && /통화 스크리닝|AI를 시작하지 못했어요|작은 팝업/.test(String(x.summary || '')));
+    const popupFail = noBtn && /작은 팝업/.test(String(noBtn.summary || ''));   // 폰을 쓰는 중이라 작은 팝업으로 울려 단추가 없었다
     const pressed = noBtn && /시작되지 않았어요/.test(String(noBtn.summary || ''));   // 단추는 눌렀는데 스크리닝이 안 시작됨
     const joinFail = noBtn && /이어받지 못했어요|AI를 시작하지 못했어요/.test(String(noBtn.summary || ''));   // 스크리닝은 됐는데 AI가 못 이어받음
     const c3 = sent ? 'ok' : scr.length ? 'warn' : noBtn ? 'fail' : '';
@@ -3011,9 +3012,10 @@ function acRenderSteps() {
     const t3 = (sent ? `돼요. 통화 스크리닝으로 받아 대답을 ${Number(sent.diag.sent)}번 보냈어요.`
       : scr.length ? '통화 스크리닝으로 받았지만 대답을 보내지 못했어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요.'
         : joinFail ? '삼성 통화 스크리닝은 시작됐는데 AI가 이어받지 못했어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요(최근 진행 기록 · 화면 구조가 함께 복사돼요).'
+        : popupFail ? '폰을 쓰는 중에 온 전화가 화면 위 작은 팝업으로 떠서 ‘통화 어시스트’ 단추가 없었어요. 전화 앱 → ⋮ → 설정 → ‘앱 사용 중 수신 전화 화면’을 ‘전체 화면’으로 바꿔 주세요.'
         : pressed ? '‘통화 어시스트’ 단추는 눌렀는데 통화 스크리닝이 시작되지 않았어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요.'
         : noBtn ? '전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 통화 설정을 열어 통화 스크리닝을 켜 주세요.'
-          : `전화 앱 → ⋮ → 설정 → 통화 스크리닝을 켜고 언어를 한국어로 고르세요. 자동 스크리닝을 켜 두면 삼성이 고른 전화(모르는 번호 등)는 삼성이 알아서 받고, AI가 이어서 대답해요. 나머지 전화는 ${s.wait}초 안에 안 받으면 이 앱이 스크리닝을 시작해요.`) + when;
+          : `전화 앱 → ⋮ → 설정 → 통화 스크리닝을 켜고 언어를 한국어로 고르세요. 자동 스크리닝을 켜 두면 삼성이 고른 전화(모르는 번호 등)는 삼성이 알아서 받고, AI가 이어서 대답해요. 나머지 전화는 ${s.wait}초 안에 안 받으면 이 앱이 스크리닝을 시작해요. 폰을 쓰는 중에 온 전화도 받으려면 같은 설정의 ‘앱 사용 중 수신 전화 화면’을 ‘전체 화면’으로 두세요.`) + when;
     item(c3, '3. 삼성 통화 스크리닝', t3, [acStepBtn('통화 설정 열기', 'callset')]);
     item(real.length ? 'ok' : '', '4. 진짜 전화로 시험',
       real.length ? `AI가 받은 전화가 ${real.length}통 있어요. 아래 통화 기록에서 무엇이 됐는지 보세요.` : `다른 폰으로 이 폰에 전화해서 ${s.wait}초 기다려 보세요(‘사람마다 다르게’에서 AI가 받지 않게 한 사람의 폰은 빼고). 삼성 통화 스크리닝이 받고, AI 대답이 상대 폰에서 들리는지 들어 보세요.`, null);
