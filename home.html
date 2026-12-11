@@ -295,6 +295,7 @@ audio.ac-audio{width:100%;margin-top:8px;height:40px}
 
     <ol class="ac-check" id="acSteps" aria-label="준비"></ol>
     <p class="hint" id="acTestOut" role="status"></p>
+    <p class="hint" id="acVer" hidden></p>
 
     <details class="ac-sec" id="acSetSec">
       <summary>받는 방법 <span class="hint" id="acSetSum"></span></summary>
@@ -397,7 +398,11 @@ audio.ac-audio{width:100%;margin-top:8px;height:40px}
       <summary>통화 기록 <span class="hint" id="acLogSum"></span></summary>
       <div>
         <ol class="ac-log" id="acLog"></ol>
-        <div class="row"><button class="btn small ghost" id="acLogClr">기록 지우기</button></div>
+        <details class="ac-snap" id="acTraceBox">
+          <summary>최근 진행 기록 (안 될 때 아래 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요)</summary>
+          <pre id="acTrace"></pre>
+        </details>
+        <div class="row"><button class="btn small" id="acTraceCopy">진행 기록 복사</button><button class="btn small ghost" id="acLogClr">기록 지우기</button></div>
       </div>
     </details>
   </section>
@@ -2963,6 +2968,8 @@ function acStepBtn(label, act, dis) { return acEl('button', { class: 'btn small'
 function acRenderSteps() {
   const ol = $('#acSteps'); ol.innerHTML = '';
   const st = AC.st; if (!st) return;
+  const ver = typeof st.version === 'string' ? st.version.slice(0, 40) : '';   // 새 판이 깔렸는지 보려고
+  $('#acVer').hidden = !ver; $('#acVer').textContent = ver ? `앱 판 ${ver}` : '';
   const p = st.perms || {}, r = acReady(st), t = st.sttTest || {};
   const item = (cls, title, text, btns) => ol.append(acEl('li', { class: cls }, acEl('div', null, acEl('b', { text: title }), acEl('p', { text }), btns && btns.length ? acEl('div', { class: 'row' }, btns) : null)));
   const s = acSet(), route = s.route;
@@ -2975,21 +2982,25 @@ function acRenderSteps() {
     : st.a11y ? '설정에서는 켜져 있는데 아직 연결되지 않았어요. 접근성에서 껐다가 다시 켜 주세요.'
       : '설정 → 접근성 → 설치된 앱 → ‘핀포인트 AI 전화 비서’를 켜 주세요.' + (st.api >= 33 ? ' 회색으로 눌리지 않으면 앱 정보 → 오른쪽 위 ⋮ → ‘제한된 설정 허용’을 누르고 다시 켜세요.' : '');
   item(st.running ? 'ok' : 'fail', '2. 접근성 서비스', a11yText, st.running ? null : [acStepBtn('접근성 열기', 'a11y'), st.api >= 33 ? acStepBtn('앱 정보 열기', 'app') : null]);
+  if (st.battOk === false && route !== 'off')   // 배터리 최적화에 걸려 있으면 삼성이 앱을 재워 전화를 놓칠 수 있다
+    item('warn', '배터리', '배터리 사용량 최적화에 걸려 있어요. 폰이 앱을 재우면 전화를 놓칠 수 있어요. ‘배터리 제한 풀기’를 누르고 허용을 고르세요.', [acStepBtn('배터리 제한 풀기', 'battery')]);
   const real = AC.log.filter(x => !x.practice && !x.failed);
   if (route === 'screen') {   // 삼성 통화 스크리닝: 단추를 찾았나 · 대답을 보냈나
     const scr = AC.log.filter(x => x && x.diag && x.diag.via === 'screen');
     const sent = scr.find(x => Number(x.diag.sent) > 0);
-    const noBtn = AC.log.find(x => x && x.failed && /통화 스크리닝/.test(String(x.summary || '')));
+    const noBtn = AC.log.find(x => x && x.failed && /통화 스크리닝|AI를 시작하지 못했어요/.test(String(x.summary || '')));
     const pressed = noBtn && /시작되지 않았어요/.test(String(noBtn.summary || ''));   // 단추는 눌렀는데 스크리닝이 안 시작됨
+    const joinFail = noBtn && /이어받지 못했어요|AI를 시작하지 못했어요/.test(String(noBtn.summary || ''));   // 스크리닝은 됐는데 AI가 못 이어받음
     const c3 = sent ? 'ok' : scr.length ? 'warn' : noBtn ? 'fail' : '';
     const t3 = sent ? `돼요. 통화 스크리닝으로 받아 대답을 ${Number(sent.diag.sent)}번 보냈어요.`
-      : scr.length ? '통화 스크리닝으로 받았지만 대답을 보내지 못했어요. 아래 통화 기록의 점검 결과를 보세요.'
-        : pressed ? '‘통화 어시스트’ 단추는 눌렀는데 통화 스크리닝이 시작되지 않았어요. 아래 통화 기록의 ‘화면 구조’를 보내 주세요.'
+      : scr.length ? '통화 스크리닝으로 받았지만 대답을 보내지 못했어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요.'
+        : joinFail ? '삼성 통화 스크리닝은 시작됐는데 AI가 이어받지 못했어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요(최근 진행 기록 · 화면 구조가 함께 복사돼요).'
+        : pressed ? '‘통화 어시스트’ 단추는 눌렀는데 통화 스크리닝이 시작되지 않았어요. 아래 통화 기록의 ‘진행 기록 복사’를 눌러 붙여 넣어 보내 주세요.'
         : noBtn ? '전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 통화 설정을 열어 통화 스크리닝을 켜 주세요.'
           : `전화 앱 → ⋮ → 설정 → 통화 스크리닝을 켜고 언어를 한국어로 고르세요. 자동 스크리닝을 켜 두면 삼성이 고른 전화(모르는 번호 등)는 삼성이 알아서 받고, AI가 이어서 대답해요. 나머지 전화는 ${s.wait}초 안에 안 받으면 이 앱이 스크리닝을 시작해요.`;
     item(c3, '3. 삼성 통화 스크리닝', t3, [acStepBtn('통화 설정 열기', 'callset')]);
     item(real.length ? 'ok' : '', '4. 진짜 전화로 시험',
-      real.length ? `AI가 받은 전화가 ${real.length}통 있어요. 아래 통화 기록에서 무엇이 됐는지 보세요.` : `다른 폰으로 이 폰에 전화해서 ${s.wait}초 기다려 보세요. 삼성 통화 스크리닝이 받고, AI 대답이 상대 폰에서 들리는지 들어 보세요.`, null);
+      real.length ? `AI가 받은 전화가 ${real.length}통 있어요. 아래 통화 기록에서 무엇이 됐는지 보세요.` : `다른 폰으로 이 폰에 전화해서 ${s.wait}초 기다려 보세요(‘사람마다 다르게’에서 AI가 받지 않게 한 사람의 폰은 빼고). 삼성 통화 스크리닝이 받고, AI 대답이 상대 폰에서 들리는지 들어 보세요.`, null);
     return;
   }
   if (route === 'off') {
@@ -3100,10 +3111,54 @@ function acRenderLines() {
         l.has ? acEl('button', { class: 'btn small ghost', 'data-del': l.id, disabled: !!AC.rec }, '지우기') : null)));
   }
 }
-const AC_ANS = { telecom: '전화 받기 권한으로 받음', click: '화면의 받기 버튼을 눌러 받음', practice: '연습', screen: '삼성 통화 스크리닝 단추를 눌러 받음', 'screen-auto': '삼성 자동 통화 스크리닝이 받음 · AI가 이어서 대답' };
+const AC_ANS = { telecom: '전화 받기 권한으로 받음', click: '화면의 받기 버튼을 눌러 받음', practice: '연습', screen: '삼성 통화 스크리닝 단추를 눌러 받음', 'screen-auto': '삼성 통화 스크리닝이 먼저 받음(자동 또는 직접 누름) · AI가 이어서 대답' };
 const AC_SEND = { button: '보내기 단추', ime: '키보드의 보내기', fail: '못 보냄', setTextFail: '입력 칸에 글을 못 넣음' };
-function acSnap(text) {   // 점검용 화면 구조(번호는 앱이 가려서 남긴다)
-  return acEl('details', { class: 'ac-snap' }, acEl('summary', { text: '화면 구조 (고칠 때 이 내용을 보내 주세요)' }), acEl('pre', { text: String(text).slice(0, 2000) }));
+function acSnap(text, title) {   // 점검용 화면 구조(번호는 앱이 가려서 남긴다)
+  return acEl('details', { class: 'ac-snap' }, acEl('summary', { text: title || '화면 구조 (고칠 때 이 내용을 보내 주세요)' }), acEl('pre', { text: String(text).slice(0, 2000) }));
+}
+function acTraceEl(lines) {   // 이 통화의 진행 기록(벨이 울린 뒤 앱이 본 것 · 한 것)
+  const a = acList(lines).filter(x => typeof x === 'string').slice(-150);
+  return a.length ? acEl('details', { class: 'ac-snap' }, acEl('summary', { text: `진행 기록 ${a.length}줄 (고칠 때 이 내용을 보내 주세요)` }), acEl('pre', { text: a.join('\n').slice(0, 12000) })) : null;
+}
+function acTraceText() {   // 붙여 넣어 보내기 좋은 한 덩어리: 앱 판 · 설정 · 진행 기록 · 마지막 통화의 점검 결과 · 화면 구조
+  const st = AC.st || {}, s = acSet(), n = acN();
+  const lines = [`[핀포인트 AI 전화 비서 진행 기록] ${new Date().toLocaleString('ko-KR')}`,
+    `앱 판 ${st.version || '?'} · 안드로이드 API ${st.api || '?'} · ${st.maker || ''}`,
+    `설정: AI ${s.on ? '켜짐' : '꺼짐'} · 받는 방법 ${s.route} · ${s.wait}초 · 받을 전화 ${s.who} · 이어서 대답 ${s.joinAuto !== false ? '켜짐' : '꺼짐'} · 사람마다 다르게 ${acList(s.rules).length}명`,
+    `준비: 접근성 ${st.running ? '연결됨' : st.a11y ? '켜졌지만 연결 안 됨' : '꺼짐'} · 배터리 최적화 ${st.battOk ? '빠짐' : '걸림'} · 권한 없음: ${[...acReady(st).core, ...acReady(st).extra].join(',') || '없음'}`];
+  let tr = [];
+  if (n && typeof n.aiCallTrace === 'function') tr = acList(acJson(acCall('aiCallTrace'), [])).filter(x => typeof x === 'string');
+  lines.push('', '== 최근 진행 기록 ==', ...(tr.length ? tr : ['(없음)']));
+  const last = AC.log.find(x => x && !x.practice);
+  if (last) {
+    const d = last.diag && typeof last.diag === 'object' ? last.diag : {};
+    const plain = {};
+    for (const [k, v] of Object.entries(d)) if (!/^snap/.test(k)) plain[k] = v;
+    lines.push('', '== 마지막 통화 ==', `${new Date(Number(last.t) || 0).toLocaleString('ko-KR')} · ${String(last.summary || '').slice(0, 200)}${last.failed ? ' · 못 받음' : ''}${last.end ? ' · 끝: ' + last.end : ''}`);
+    lines.push('점검 결과: ' + JSON.stringify(plain).slice(0, 2000));
+    for (const x of acList(last.transcript).slice(-30)) if (x && typeof x === 'object') lines.push(`${x.who === 'ai' ? 'AI' : '상대'}: ${String(x.text || '').slice(0, 300)}`);
+    for (const k of ['snapUi', 'snapReveal', 'snap']) {
+      const sn = k === 'snap' && typeof last.snap === 'string' ? last.snap : d[k];
+      if (typeof sn === 'string' && sn) lines.push('', `-- 화면 구조 (${{ snapUi: '처음 본 스크리닝 화면', snapReveal: '텍스트 통화 누른 뒤', snap: '멈췄을 때 · 입력 칸 찾았을 때' }[k]}) --`, sn.slice(0, 2000));
+    }
+  }
+  return lines.join('\n');
+}
+async function acTraceCopy() {
+  const text = acTraceText();
+  let ok = false;
+  if (acN() && typeof acN().aiCallCopy === 'function') { const res = acCall('aiCallCopy', text); ok = res === true || res === 'true'; }
+  if (!ok) { try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; } }
+  toast(ok ? '진행 기록을 복사했어요. 그대로 붙여 넣어 보내 주세요' : '복사하지 못했어요. 진행 기록을 펼쳐 찍어 보내 주세요', 4000);
+}
+function acRenderTrace() {   // 최근 진행 기록(통화 기록이 안 남은 전화도 여기엔 남는다)
+  const n = acN(), pre = $('#acTrace'); if (!n || !pre) return;
+  let a = [];
+  if (typeof n.aiCallTrace === 'function') a = acList(acJson(acCall('aiCallTrace'), [])).filter(x => typeof x === 'string');
+  $('#acTraceBox').hidden = !a.length;
+  $('#acLogClr').disabled = !AC.log.length && !a.length;
+  const txt = a.slice(-80).reverse().join('\n');   // 최근 것이 위로
+  if (pre.textContent !== txt) pre.textContent = txt;
 }
 const AC_SPK = { api: '켜짐', click: '화면의 스피커 버튼으로 켬', 'click?': '스피커 버튼은 눌렀는데 켜졌는지 확인 못 함', ui: '켜짐', off: '안 켜짐' };
 const AC_SRC = { rec: '음성 인식용', mic: '일반 마이크', raw: '가공 안 한 소리' };
@@ -3149,7 +3204,7 @@ function acRenderLog() {
   const ol = $('#acLog'); ol.innerHTML = '';
   const calls = AC.log.filter(r => !r.practice).length, urgent = AC.log.filter(r => r.urgent).length, spams = AC.log.filter(r => acIsSpamRec(r)).length;
   $('#acLogSum').textContent = AC.log.length ? `${calls}통${urgent ? ` · 급함 ${urgent}` : ''}${spams ? ` · 스팸 ${spams}` : ''}${AC.log.length > calls ? ` · 연습 ${AC.log.length - calls}` : ''}` : '없음';
-  $('#acLogClr').disabled = !AC.log.length;
+  $('#acLogClr').disabled = !AC.log.length && $('#acTraceBox').hidden;
   acRenderRecent();
   if (!AC.log.length) { ol.append(acEl('li', null, acEl('p', { class: 'hint', style: 'margin:0', text: 'AI가 받은 전화와 연습이 여기에 남아요.' }))); return; }
   for (const r of AC.log) {
@@ -3176,6 +3231,7 @@ function acRenderLog() {
         : acEl('button', { class: 'btn small ghost', 'data-spam': '1', 'data-num': num }, '스팸으로 기억')));
     }
     if (r.failed && typeof r.snap === 'string' && r.snap) li.append(acSnap(r.snap));   // 통화 스크리닝 단추를 못 찾았을 때의 화면
+    if ((r.failed || r.skipped) && Array.isArray(r.trace) && r.trace.length) li.append(acTraceEl(r.trace));
     if (!r.failed && !r.skipped) {
       const lines = acList(r.transcript).filter(x => typeof x === 'object' && x.text != null);
       const tr = acEl('ol', { class: 'ac-tr' }, lines.map(x => acEl('li', { class: x.who === 'ai' ? 'ai' : 'caller' }, acEl('small', { text: x.who === 'ai' ? 'AI' : '상대' }), String(x.text))));
@@ -3190,12 +3246,17 @@ function acRenderLog() {
         row('보낸 대답', `${Number(d.sent) || 0}개${Number(d.unsent) ? ` · 못 보냄 ${Number(d.unsent)}개` : ''}`);
         if (d.sendHow) row('보내는 법', AC_SEND[d.sendHow] || String(d.sendHow).slice(0, 20));
         if (d.reveal) row('입력 칸 열기', String(d.reveal).slice(0, 30));
+        if (d.confirm) row('확인 창', `‘${String(d.confirm).slice(0, 20)}’ 누름`);
+        if (d.error) row('앱 오류', String(d.error).slice(0, 120));
         if (d.spk === 'on') row('폰 스피커', '켜져 있었어요(상대 목소리가 폰에서 들렸을 수 있어요)');
         if (d.repeat) row('다시 건 전화', '3분 안에 또 건 전화예요');
         if (d.owner === 'soon') row('내가 고른 말', '곧 전화한다고 전함');
         row('끝난 까닭', r.end || '-');
         li.append(acEl('details', null, acEl('summary', { text: `대화 ${lines.length}줄 · 점검 결과` }), tr, dl,
-          typeof d.snap === 'string' && d.snap ? acSnap(d.snap) : null, adv ? acEl('p', { class: 'ac-advice', text: adv }) : null));
+          adv ? acEl('p', { class: 'ac-advice', text: adv }) : null, acTraceEl(r.trace),
+          typeof d.snapUi === 'string' && d.snapUi ? acSnap(d.snapUi, '화면 구조 · 처음 본 스크리닝 화면') : null,
+          typeof d.snapReveal === 'string' && d.snapReveal ? acSnap(d.snapReveal, '화면 구조 · ‘텍스트 통화’를 누른 뒤') : null,
+          typeof d.snap === 'string' && d.snap ? acSnap(d.snap, d.input === 'found' ? '화면 구조 · 입력 칸을 찾았을 때' : '화면 구조 · 멈췄을 때') : null));
         ol.append(li);
         continue;
       }
@@ -3256,7 +3317,7 @@ function acLoad() {
   AC.log = acArr(acCall('aiCallLog'));
   AC.spam = acSpamArr(acCall('aiCallSpamList'));
   acLoadVoices();
-  acRender(); acRenderLines(); acRenderLog(); acRenderSpam();
+  acRender(); acRenderLines(); acRenderLog(); acRenderSpam(); acRenderTrace();
 }
 function acLoadVoices() {   // 음성 엔진이 늦게 준비되면 목록이 비어 있어 몇 번 다시 읽는다
   const n = acN(); if (!n || typeof n.aiCallVoices !== 'function') return;
@@ -3271,7 +3332,7 @@ function acTick() {
   AC.liveRaw = raw; AC.live = acJson(raw, {});
   const active = !!AC.live.active;
   if (!active) {   // 통화·연습·시험이 끝났거나(또는 스팸 번호를 끊었거나 원링이 남았거나) 상태가 바뀌었다 → 기록·스팸 번호 새로 읽기
-    AC.log = acArr(acCall('aiCallLog')); AC.spam = acSpamArr(acCall('aiCallSpamList')); acRenderLog(); acRenderSpam();
+    AC.log = acArr(acCall('aiCallLog')); AC.spam = acSpamArr(acCall('aiCallSpamList')); acRenderLog(); acRenderSpam(); acRenderTrace();
     if (AC.wasActive) acState();
     if (AC.wasActive && AC.live.test && AC.live.result) toast(AC.live.result.ok ? '통화 중에도 말을 알아들을 수 있어요' : '통화 중에는 말을 알아듣지 못해요 → 녹음으로 받아요', 4000);
   }
@@ -3286,7 +3347,7 @@ async function acStepAct(act) {
     const r = acReady(AC.st);
     if (r.core.length) toast('폰이 더 묻지 않으면 ‘앱 정보 열기’ → 권한에서 직접 켜 주세요', 4500);
     acRender();
-  } else if (act === 'a11y' || act === 'app' || act === 'callset') {
+  } else if (act === 'a11y' || act === 'app' || act === 'callset' || act === 'battery') {
     acCall('aiCallOpen', act);
   } else if (act === 'route-screen') {
     acSave({ route: 'screen' });
@@ -3561,7 +3622,9 @@ function acInit() {
     const m = e.target.closest('[data-spam]'); if (m) acSpamMark(m.getAttribute('data-num'), m.getAttribute('data-spam') === '1');
   });
   $('#acRecent').onclick = () => { $('#acLogSec').open = true; const first = document.querySelector('#acLog > li details'); if (first) first.open = true; $('#acLogSec').scrollIntoView({ block: 'start' }); };
-  $('#acLogClr').onclick = () => { if (!AC.log.length) return; acCall('aiCallClearLog'); AC.log = []; acRenderLog(); acRenderSteps(); toast('통화 기록을 지웠어요'); };
+  $('#acLogClr').onclick = () => { acCall('aiCallClearLog'); AC.log = []; acRenderLog(); acRenderSteps(); acRenderTrace(); toast('통화 기록과 진행 기록을 지웠어요'); };
+  $('#acTraceBox').addEventListener('toggle', () => { if ($('#acTraceBox').open) acRenderTrace(); });
+  $('#acTraceCopy').onclick = () => acTraceCopy();
   $('#acStop').onclick = () => { acCall('aiCallStop'); toast(AC.live && AC.live.practice ? '연습을 끝냈어요' : 'AI가 멈췄어요. 이제 직접 통화하세요'); };
   $('#acRules').addEventListener('change', e => {
     const t = e.target, rs = acRules();

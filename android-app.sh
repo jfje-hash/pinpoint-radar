@@ -56,6 +56,9 @@ plugins {
 }
 
 def buildNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()   // GitHub 빌드 번호 = 앱 버전(새 버전을 덮어 설치할 수 있게)
+def kstFmt = new java.text.SimpleDateFormat('MM/dd HH:mm')
+kstFmt.setTimeZone(java.util.TimeZone.getTimeZone('Asia/Seoul'))
+def builtAt = kstFmt.format(new Date())   // 만든 때(한국 시각): 앱 화면에 '앱 판 1.58 (12/11 12:30)'처럼 보인다
 
 android {
     namespace 'com.pinpoint.radar'
@@ -66,7 +69,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode buildNo
-        versionName "1.${buildNo}"
+        versionName "1.${buildNo} (${builtAt})"
     }
 
     signingConfigs {
@@ -116,6 +119,7 @@ cat > "$A/app/src/main/AndroidManifest.xml" <<'EOF_MANIFEST'
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- AI가 통화를 맡은 동안만 켜는 포그라운드 서비스(안드로이드 17: 화면이 없는 앱의 소리·음량 조절은 이게 있어야 막히지 않는다) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -879,7 +883,26 @@ public class MainActivity extends Activity {
         safePut(o, "settings", AiCall.settings(this));
         safePut(o, "uplinkFails", AiCall.prefs(this).getInt("uplinkFails", 0));   // 폰 스피커 방식에서 상대가 AI 목소리를 못 들은 통화 수(이어서)
         safePut(o, "voiceScan", VoiceScan.last(this));                              // 남자 목소리 찾기 결과
+        safePut(o, "version", appVersionName());                                     // 앱 판(새 판이 깔렸는지)
+        safePut(o, "battOk", batteryFree());                                         // 배터리 최적화에서 빠졌나(삼성이 재우지 않게)
         return o;
+    }
+
+    private String appVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private boolean batteryFree() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // 웹 화면이 /aicall/… 로 녹음 파일을 받는다: 통화 기록(call-….wav) · 내 목소리 문장(voice/줄번호.m4a)
@@ -1395,6 +1418,15 @@ public class MainActivity extends Activity {
         public void aiCallOpen(final String what) {
             runOnUiThread(() -> {
                 try {
+                    if ("battery".equals(what)) {   // "배터리 사용량 최적화를 중지할까요?" 창. 안 되면 앱 정보(배터리 → 제한 없음)
+                        try {
+                            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) {
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+                            toast("배터리 → 제한 없음을 골라 주세요");
+                        }
+                        return;
+                    }
                     Intent i = "app".equals(what)
                         ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))
                         : "callset".equals(what) ? new Intent("android.telecom.action.SHOW_CALL_SETTINGS")
@@ -1470,6 +1502,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void aiCallClearLog() {
             AiCall.clearLog(MainActivity.this);
+            AiCall.clearTrace(MainActivity.this);
+        }
+
+        // 최근 진행 기록(전화가 울린 뒤 앱이 본 것 · 한 것, 최근 160줄)
+        @JavascriptInterface
+        public String aiCallTrace() {
+            return AiCall.traceJson(MainActivity.this).toString();
+        }
+
+        // 글을 클립보드에 넣는다(진행 기록을 채팅에 붙여 넣어 보내려고). 성공하면 true
+        @JavascriptInterface
+        public boolean aiCallCopy(String text) {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm == null || text == null) return false;
+                cm.setPrimaryClip(ClipData.newPlainText("핀포인트 진행 기록", text.length() > 60000 ? text.substring(text.length() - 60000) : text));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        // 앱 판(예: 1.58 (12/11 12:30))
+        @JavascriptInterface
+        public String appVersion() {
+            return appVersionName();
         }
 
         // 스팸으로 기억한 번호들 [{number, why, count, last, user, kind}]
@@ -1844,7 +1902,7 @@ final class CallBrain {
         "(다시|나중에|이따|이따가|좀\\s*있다가?)\\s*(전화|연락)\\s*(할게|할께|하겠|드릴게|드릴께|드리겠|할거|할 거)|다시\\s*걸게|다시\\s*걸께|나중에\\s*걸게|다시\\s*걸겠"
             + "|(나중에|이따가?|좀\\s*있다가?|그럼)\\s*다시\\s*(할게|할께|하겠|해\\s*볼게|해\\s*볼께)");
     private static final Pattern CALLBACK = Pattern.compile(
-        "(전화|연락)\\s*(좀\\s*)?(해\\s*(줘|달|주|라|라고)|줘|주|달|부탁|바래|바란|하래|하라|드리|해요)|다시\\s*전화|콜백");
+        "(전화|연락|문자)\\s*(좀\\s*)?(해\\s*(줘|달|주|라|라고)|줘|주|달|부탁|바래|바란|하래|하라|드리|해요)|문자\\s*(좀\\s*)?보내\\s*(줘|달|주|라)|다시\\s*전화|콜백");
     private static final Pattern JUST = Pattern.compile("그냥\\s*(전화|했|걸었|해\\s*봤|연락)|별일\\s*(아니|아닌|아냐|없)|안부|전화\\s*(왔었다고|왔다고|했었다고|했다고)");
     private static final Pattern WHEN = Pattern.compile(
         "어디\\s*(야|에요|예요|있|니|세요|임|냐|갔|가셨|간|계)|뭐\\s*(해|하)|(언제|몇\\s*시에?)\\s*(쯤\\s*)?(끝나|와|돼|되|들어|올|통화|전화|연락|가능|시간)|끝나|바빠|바쁘"
@@ -1939,7 +1997,9 @@ final class CallBrain {
         "안전\\s*계좌|대포\\s*통장|명의\\s*(가\\s*)?도용|계좌\\s*(가\\s*)?(동결|정지)|범죄에\\s*연루|원격\\s*(앱|제어|지원)|팀\\s*뷰어|애니\\s*데스크"
         + "|문화\\s*상품권|기프트\\s*카드|핀\\s*번호|인증\\s*번호\\s*(좀|를|알려|불러)|비밀\\s*번호\\s*(좀|를|알려|불러)|보안\\s*카드");
     // 모르는 번호가 돈 얘기를 하면(가족 사칭 사기가 흔하다) 조심하라고 남긴다
-    private static final Pattern MONEY = Pattern.compile("돈\\s*(좀|이)?\\s*(보내|부쳐|빌려|입금|넣어)|송금|이체|입금|계좌\\s*(번호|로|에)");
+    // 돈 얘기: "돈 좀 (급하게) 빌려", "50만 원만 보내", "계좌는 문자로" — 사이에 낱말 하나쯤 끼어도
+    private static final Pattern MONEY = Pattern.compile("돈\\s*(좀|이|을)?\\s*([가-힣]{1,4}\\s+)?(보내|부쳐|빌려|입금|넣어|꿔)"
+        + "|[0-9일이삼사오육칠팔구십백천만]+\\s*원\\s*(만|정도|쯤|만큼)?\\s*([가-힣]{1,4}\\s+)?(보내|부쳐|빌려|입금|넣어|꿔)|송금|이체|입금|계좌\\s*(번호|로|에|는|를|좀)");
     private static final Pattern PHONE_NO = Pattern.compile("(0\\d{1,2})[\\s-]?(\\d{3,4})[\\s-]?(\\d{4})");
     private static final Pattern QUOTE_END = Pattern.compile("^(.+(냐|니|래|재|자|라|다|대|까)고)$");   // "몇 시냐고"
     // 말이 이어지는 끝("…바뀌어서요", "…인데요", "…그대로고요"): 사람은 "네네" 하고 기다린다("…다고요"처럼 힘줘 되묻는 말은 빼고)
@@ -1952,6 +2012,8 @@ final class CallBrain {
         + "|아\\s*그래|그래|그래요|그렇구나|그렇군요|아\\s*그렇구나|아\\s*진짜|진짜|여보세요)[\\s,.?!~]+)+");
     // 되짚을 때 상대가 말한 '나·내가'를 AI가 따라 하지 않는다("나 오늘 늦는다고 전해 줘" → "오늘 늦는다고요?")
     private static final Pattern SELF_SUBJ = Pattern.compile("^(나|난|내가|저|전|제가|우리|우리가)\\s+");
+    // 되짚는 말 앞의 자기소개 마디: "김민수인데요 ", "민준이 회사 동료인데요, ", "택배 기사입니다 "
+    private static final Pattern INTRO_CLAUSE = Pattern.compile("^((저|나)\\s+)?[가-힣 ]{1,14}?(인데요|인데|입니다|이에요|예요|이고요|이구요)[,.]?\\s+");
     private static final Pattern KIN = Pattern.compile(
         "^(엄마|아빠|어머니|아버지|어머님|아버님|할머니|할아버지|외할머니|외할아버지|친할머니|친할아버지|누나|언니|형|오빠|동생|여보|자기|이모|고모|삼촌|외삼촌|큰아빠|작은아빠|큰엄마|작은엄마)$");
     // 끝내자는 말: 이 낱말들로만 된 짧은 말이고, 그중에 '강한' 낱말(없어·됐어·고마워…)이 하나라도 있으면
@@ -2058,6 +2120,30 @@ final class CallBrain {
     }
 
     /** 하지 않기로 한 대답을 기록에서 뺀다(내가 고른 말로 바꿨을 때) */
+    // ---------- 통화 스크리닝: AI가 넘겨받기 전에 상대가 삼성 비서에게 한 말 ----------
+    private static final Pattern REACT = Pattern.compile(
+        "^((아니|아니요|아뇨|아닌데|아닌데요|아니야|아니에요|아니라고|아니라니까|싫어|싫어요|뭐|뭐야|뭐예요|뭐에요|뭐라고|뭐라구|뭐라고요|뭔데|뭔데요|뭐지|엥|헐|흠|아|어|음|응|네|예)\\s*)+$");
+
+    /**
+     * 삼성 비서의 물음("성함과 용건을 알려주세요")에 한 반응('네' · '아니' · '여보세요?' · '누구세요?' · '왜요?' · '잠깐만요')인가.
+     * AI가 물은 것에 한 대답이 아니라서, 넘겨받은 AI는 여기에 따로 대답하지 않고(끝인사로 받지도 않고) 기록에만 남긴다
+     */
+    boolean isReaction(String raw) {
+        String t = clean(raw);
+        String bare = t.replaceAll("[\\s,.?!~…]+", " ").trim();
+        if (bare.isEmpty()) return true;
+        String low = bare.toLowerCase(Locale.ROOT);
+        if (YES.matcher(bare).matches() || YES_REPEAT.matcher(bare.replace(" ", "")).matches() || OK_WORD.matcher(bare).matches() || REACT.matcher(bare).matches()) return true;
+        if (HELLO.matcher(low).matches() || WAIT.matcher(t).matches() || WHY.matcher(bare).matches() || WHY.matcher(bare + "?").matches()) return true;
+        return bare.length() <= 12 && (WHO.matcher(t).find() || AIQ.matcher(low).find() || HUMAN_Q.matcher(t).find());
+    }
+
+    /** 대답하지 않을 상대 말을 기록에만 남긴다 */
+    void noteHeard(String raw) {
+        String t = clean(raw);
+        if (!t.isEmpty()) transcript.add(new String[]{"caller", t});
+    }
+
     void dropAi(String say) {
         if (say == null) return;
         for (int i = transcript.size() - 1; i >= 0; i--) {
@@ -2145,10 +2231,7 @@ final class CallBrain {
             if (core == null) intros++;
             whys = Math.max(whys, 1);   // 상황을 말했다: 나중에 "왜 못 받아요?"에는 "아까 말씀드린 것처럼"
         }
-        String body = LEAD_ACK.matcher(r.say.trim()).replaceFirst("");   // 소개 뒤에 "아, …"·"네, …"가 오면 어색해서 뗀다
-        if (body.isEmpty()) body = r.say.trim();
-        if ("iam".equals(r.kind)) body = "전하실 말씀 있으시면 해 주세요.";   // "나 민수": 소개 뒤에 "안녕하세요. 말씀하세요."는 어색하다
-        else if ("cont".equals(r.kind)) body = "계속 말씀하세요.";   // "…전화드렸는데요": 소개 뒤에 "듣고 있어요"보다 자연스럽게
+        String body = bodyAfter(r, !spammy);
         String say = pre + " " + body;
         for (int i = transcript.size() - 1; i >= 0; i--) {
             String[] x = transcript.get(i);
@@ -2161,7 +2244,75 @@ final class CallBrain {
         return new Reply(say, r.end, r.kind, null);
     }
 
+    /** 앞에 다른 말(소개 · 앞 대답)이 붙을 때의 대답 본문: "아, 네," 같은 첫머리는 떼고, 인사 · 맞장구만 있는 대답은 용건을 묻는 말로 */
+    private String bodyAfter(Reply r, boolean statusSaid) {
+        String body = LEAD_ACK.matcher(r.say.trim()).replaceFirst("");   // 앞말 뒤에 "아, …"·"네, …"가 오면 어색해서 뗀다
+        String b2 = LEAD_ACK2.matcher(body).replaceFirst("").trim();
+        if (b2.length() >= 6) body = b2;
+        if (body.isEmpty()) body = r.say.trim();
+        if ("iam".equals(r.kind)) body = "전하실 말씀 있으시면 해 주세요.";   // "나 민수": 소개 뒤에 "안녕하세요. 말씀하세요."는 어색하다
+        else if ("cont".equals(r.kind)) body = "계속 말씀하세요.";   // "…전화드렸는데요": 소개 뒤에 "듣고 있어요"보다 자연스럽게
+        else if (statusSaid && "when".equals(r.kind) && !status.isEmpty()) {   // 앞에서 상황을 말했다: "말씀드린 것처럼 지금 회의 중이라서요."는 겹친다
+            String cut = body.replaceFirst("^(말씀드린 것처럼\\s*|아,\\s*)?" + Pattern.quote(status) + "\\s*", "");
+            if (!cut.isEmpty()) body = cut;
+        }
+        return body;
+    }
+
+    // 대답 끝의 묻는 말(더 전하실 말씀 · 용건 말씀해 주세요 · 무슨 일로 …): 대답 둘을 하나로 합칠 때 앞 대답에서 뗀다
+    private static final Pattern PROMPT_TAIL = Pattern.compile(
+        "\\s*((혹시\\s*)?(더|또|다른|그 밖에 또)\\s*[^.?!]*\\?|(전하실|하실) 말씀[^.?!]*[.?]|용건 말씀해 주시면[^.?!]*\\.|말씀 남겨 주시면[^.?!]*\\.|하실 말씀 해 주시면[^.?!]*\\."
+            + "|(무슨|어떤) 일로 전화하셨어요\\?|(네,?\\s*)?(편하게\\s*)?말씀하세요\\.|다른 건요\\?)$");
+
+    /** 대답 끝의 묻는 말을 뗀다(둘 다 떼면 빈 글) */
+    static String stripPrompt(String say) {
+        String s = say == null ? "" : say.trim();
+        for (int i = 0; i < 3; i++) {
+            String t = PROMPT_TAIL.matcher(s).replaceFirst("").trim();
+            if (t.equals(s)) break;
+            s = t;
+        }
+        return s;
+    }
+
+    /**
+     * 통화 스크리닝: 상대가 또 말해서 못 보낸 앞 대답(물은 것에 한 대답, 묻는 꼬리는 뗀 것)을 이번 대답 앞에 붙여 한 번에 보낸다.
+     * 기록에서도 두 줄을 한 줄로
+     */
+    Reply joinAfter(String carry, Reply r) {
+        if (carry == null || carry.trim().isEmpty() || r == null || r.say == null || r.say.trim().isEmpty()) return r;
+        String body = bodyAfter(r, carry.contains(status) || carry.contains("AI"));
+        if (PROMISE.matcher(carry).find()) {   // 앞 대답에 이미 "전해 드릴게요"가 있다: 뒤 대답의 같은 다짐은 뺀다(인사 · 물음은 남긴다)
+            StringBuilder b = new StringBuilder();
+            for (String sen : body.split("(?<=[.?!])\\s+")) if (!PROMISE.matcher(sen).find()) b.append(b.length() > 0 ? " " : "").append(sen);
+            String nb = LEAD_ACK.matcher(b.toString().trim()).replaceFirst("").trim();
+            if (!nb.isEmpty()) body = nb;
+        }
+        String say = carry.trim() + " " + body;
+        for (int i = transcript.size() - 1; i >= 0; i--) {
+            String[] x = transcript.get(i);
+            if ("ai".equals(x[0]) && x[1].equals(r.say)) {
+                x[1] = say;
+                break;
+            }
+        }
+        lastAi = say;
+        return new Reply(say, r.end, r.kind, null);
+    }
+
+    // 전해 주겠다는 다짐 한 문장
+    private static final Pattern PROMISE = Pattern.compile("(전해\\s*드릴게요|전해\\s*드려요|전할게요|전해\\s*드리겠|(전화|연락|문자)\\s*드리라고\\s*할게요)");
+
+    /** 앞에서 상황을 말했으면 "말씀드린 것처럼 지금 회의 중이라서요." 같은 상황 문장을 뗀다 */
+    String dropStatus(String say) {
+        if (say == null || status.isEmpty()) return say;
+        String cut = LEAD_ACK.matcher(say.trim()).replaceFirst("").replaceFirst("^(말씀드린 것처럼\\s*|아,\\s*)?" + Pattern.quote(status) + "\\s*", "").trim();
+        return cut.isEmpty() ? say : cut;
+    }
+
     private static final Pattern LEAD_ACK = Pattern.compile("^(아,?\\s*네[,.]?|네네[,.]?|네[,.]|아[,.])\\s*");
+    // 앞말 뒤에 붙을 때 떼는 맞장구 문장(소개나 앞 대답 바로 뒤의 "그러시군요." · "알겠습니다."는 어색하다)
+    private static final Pattern LEAD_ACK2 = Pattern.compile("^((아,?\\s*)?그러시군요|알겠어요|알겠습니다)[.,!]?\\s+");
     private static final Set<String> SPAMMY_REPLY = new HashSet<>(Arrays.asList("sales", "phishing", "robocall", "scam", "spam"));
 
     /** 상대가 한 말을 듣고 대답을 정한다 */
@@ -2214,6 +2365,7 @@ final class CallBrain {
         if (isUrgent) urgent = true;
         if (!inContacts && MONEY.matcher(text).find()) {   // 모르는 번호의 돈 얘기: 전하기만 하고 직접 확인하라고 남긴다
             money = true;
+            urgent = wasUrgent;   // "급하게 돈 좀"은 흔한 사기 수법: 급한 전화로 올리지 않고 돈 얘기로 경고만
             note(text);
             String who = owner.isEmpty() ? "" : owner + (hasBatchim(owner) ? "이" : "가") + " ";
             return more(fresh("아, 돈 관련된 건 제가 전해만 드릴 수 있어요.", "아, 돈 얘기는 제가 전해만 드릴게요.") + " " + who + "직접 확인하고 연락드리라고 할게요.", "money");
@@ -2315,16 +2467,17 @@ final class CallBrain {
         if (asksCall) {
             note(text);
             Matcher num = PHONE_NO.matcher(text);
-            if (num.find()) return more(numberSaid(num, "전화드리라고"), "callback");
-            if (urgent) return more("네, 바로 전화드리라고 같이 전할게요.", "callback");
-            String verb = text.contains("연락") ? "연락드리라고" : "전화드리라고";
+            boolean sms = text.contains("문자");   // "문자 좀 달라고": 전화가 아니라 문자
+            if (num.find()) return more(numberSaid(num, sms ? "문자 드리라고" : "전화드리라고"), "callback");
+            if (urgent) return more(sms ? "네, 바로 문자 드리라고 같이 전할게요." : "네, 바로 전화드리라고 같이 전할게요.", "callback");
+            String verb = sms ? "문자 드리라고" : text.contains("연락") ? "연락드리라고" : "전화드리라고";
             if (!callbackOnly(text)) {
                 Matcher cm = CALLBACK.matcher(text);
                 String before = cm.find() ? dropOwnerTo(text.substring(0, cm.start()).trim()) : "";
                 if (before.length() >= 3 && before.length() <= 24 && before.matches(".*[가-힣](다|라|냐|자|래|대)고")
                         && !BAD.matcher(before).find())
                     return more(confirm(before + "요?") + " 네, 그렇게 전하고 " + verb + " 할게요.", "callback");
-                return more(fresh("네,", "아 네,") + " 말씀하신 내용이랑 연락 달라고 하신 거 같이 전해 드릴게요.", "callback");
+                return more(fresh("네,", "아 네,") + " 말씀하신 내용이랑 " + (sms ? "문자" : "연락") + " 달라고 하신 거 같이 전해 드릴게요.", "callback");
             }
             return more(fresh("네,", "아 네,") + " " + callbackWhen(text) + " " + verb + " 할게요.", "callback");
         }
@@ -2518,12 +2671,16 @@ final class CallBrain {
         boolean q = QUESTION.matcher(t).find();
         String plain = FILLER.matcher(t.replaceAll("[?!\\s]+$", "")).replaceFirst("").trim();   // "음 그러니까 …" 같은 군말은 빼고
         if (plain.isEmpty()) plain = t.replaceAll("[?!\\s]+$", "");
+        String pIntro = INTRO_CLAUSE.matcher(SELF_SUBJ.matcher(plain).replaceFirst("")).replaceFirst("").trim();   // "저 김민수인데요 …"·"회사 동료인데요 …"는 되짚지 않는다
+        if (pIntro.length() >= 4 && !pIntro.equals(plain)) plain = pIntro;
         if (plain.length() > 30) return fresh("네, 메모해 뒀어요.", "네네, 다 적어 뒀어요.", "아, 네, 잘 들었어요.") + " " + relayEnd("그렇게 전해 드릴게요.");
         String[] parts = plain.split("(?<=[.?!])\\s+");   // 여러 문장이면 마지막 문장(부탁은 보통 끝에 온다)만 되짚는다
         String lastPart = parts[parts.length - 1].replaceAll("[.?!]+$", "").trim();
         String lp = FILLER.matcher(lastPart).replaceFirst("").trim();
         if (!lp.isEmpty()) lastPart = lp;
         String quoted = dropOwnerTo(SELF_SUBJ.matcher(lastPart).replaceFirst("").trim()).trim();
+        String noIntro = INTRO_CLAUSE.matcher(quoted).replaceFirst("").trim();   // "김민수인데요 다음 주 …" → "다음 주 …"
+        if (noIntro.length() >= 4 && !noIntro.equals(quoted)) quoted = dropOwnerTo(SELF_SUBJ.matcher(noIntro).replaceFirst("").trim()).trim();
         if (quoted.isEmpty()) quoted = lastPart.isEmpty() ? plain : lastPart;
         Matcher m = TELL_SO.matcher(quoted);
         if (m.matches()) return confirm(m.group(1) + "요?") + " " + sure();
@@ -2685,6 +2842,7 @@ final class CallBrain {
 
     /** "나 민수", "저 김민수요": 연락처 이름을 대며 자기소개만 한 말 */
     private boolean namesSelf(String t) {
+        if (bareName(t) && !callsOwner(t)) return true;   // "곽성진.", "김민수입니다"처럼 이름만("민준아"처럼 주인을 부르는 말은 빼고)
         if (callerName == null) return NAME_IAM.matcher(t).matches();
         String c = callerName.replaceAll("\\s*(님|씨)$", "");
         List<String> names = new ArrayList<>();
@@ -2698,12 +2856,27 @@ final class CallBrain {
         return NAME_IAM.matcher(t).matches();
     }
 
+    /**
+     * 이름만 말했다("곽성진.", "곽성진이요", "김민수입니다"): 흔한 성 + 두 글자(겹성은 + 두 글자). 통화 스크리닝에서 삼성 비서가
+     * "성함과 용건을 알려주세요" 하면 흔히 이렇게 대답한다. 성으로 시작하는 낱말(오늘요 · 정말요 · 이따가 …)은 뺀다.
+     * 잘못 알아봐도 "말씀하세요"라고 하는 정도라 크게 어긋나지 않는다
+     */
+    static boolean bareName(String t) {
+        java.util.regex.Matcher m = BARE_NAME.matcher(t == null ? "" : t.trim());
+        return m.matches() && !NOT_NAME.matcher(m.group(1)).find();
+    }
+
+    private static final String SURNAME1 = "김|이|박|최|정|강|조|윤|장|임|한|오|서|신|권|황|안|송|류|유|전|홍|고|문|양|손|배|백|허|남|심|노|하|곽|성|차|주|우|구|민|진|나|지|엄|채|원|천|방|공|현|함|변|염|여|추|도|소|석|선|설|마|길|연|위|표|명|기|반|왕|금|옥|육|인|맹|제|모|탁|국|어|은|편|용|예|경|봉|사|부|가|복|태|목|형|피|두|감|호|라|빈|승|시|애|간|견|화";
+    private static final Pattern BARE_NAME = Pattern.compile("^((?:남궁|황보|제갈|선우|독고|사공|서문)[가-힣]{2}|(?:" + SURNAME1 + ")[가-힣]{2})"
+        + "\\s*(이요|이에요|예요|에요|입니다|이고요|인데요|이구요|요)?[\\s,.!~]*$");
+    private static final Pattern NOT_NAME = Pattern.compile("^(정말|진짜|이따|이거|이게|이건|이제|이번|이상|이름|이사|이렇|나중|나도|나는|지금|지난|지금|오늘|오전|오후|오래|오랜|내일|모레|모르|모두|고마|고객|고장|감사|수고|안녕|안돼|안해|안되|안 |여보|여기|여러|우리|우선|주말|주문|주소|주세|주차|저녁|아침|점심|배달|배송|배고|택배|전화|전부|전기|문자|문의|문제|문앞|문열|연락|사장|사모|사고|선생|기사|기다|부장|부재|부탁|과장|대리|차장|차량|팀장|실장|원장|원룸|소장|소포|회장|전무|상무|반장|반가|반품|하나|하지|하하|강아|고양|도착|도와|출발|결제|환불|교환|확인|예약|방문|방금|상담|안내|공지|공사|공기|경찰|경비|소방|병원|학교|회사|은행|카드|보험|보상|대출|마트|마지|관리|우편|등기|서류|서울|계약|신청|신고|접수|처리|완료|진행|잠깐|잠시|조금|천천|빨리|급해|급한|중요|별일|아무|그냥|혹시|제발|제가|제꺼|미안|죄송|실례|축하|생일|결혼|모임|회식|약속|시간|장소|번호|성함|용건|일단|먼저|다시|계속|정도|다음|어디|어제|어떻|무슨|누구|언제|얼마|몇시|대박|통화|수리|설치|점검|방역|청소|인터|정수|렌탈|가스|수도|난방|아파|빌라|상가|건물|합의|소송|법원|검찰|국세|세무|구청|시청|주민|우체|구해|가능|맞아|좋아|싫어|괜찮|그래|아니|아냐|성공|기억|정리|설명|소개|연결|동생|형님|누나|언니|오빠|친구|선배|후배|사촌|삼촌|이모|고모|조카|손자|손녀|할머|할아|아버|어머|엄마|아빠|부모|자녀|아들|딸|남편|아내|여친|남친|애인)");
+
     // 모르는 번호: "나 민수야"(한 낱말 이름 + 야/이야). "저 김민수인데요"는 IAM이 본다
     private static final Pattern NAME_IAM = Pattern.compile("^((응|어|그래)\\s*)?나\\s+(?!(혼자|지금|여기|거기|저기|아직|이제|진짜|정말|괜찮|그래|아냐|아니|바빠|급해|집이|회사|밖이|학교))[가-힣]{2,4}(야|이야)[\\s,.!~]*$");
 
     // '연락 달라'는 말과 때를 뺀 나머지
     private static final Pattern CALLBACK_FILL = Pattern.compile(
-        "(전화|연락)\\s*(좀\\s*)?(해\\s*(줘|달|주|라|라고)|줘|주|달|부탁|바래|바란|하래|하라|드리|해요)[가-힣]*|다시\\s*전화[가-힣]*|콜백[가-힣]*"
+        "(전화|연락|문자)\\s*(좀\\s*)?(보내\\s*)?(해\\s*(줘|달|주|라|라고)|줘|주|달|부탁|바래|바란|하래|하라|드리|해요)[가-힣]*|다시\\s*전화[가-힣]*|콜백[가-힣]*"
         + "|전해\\s*(줘|주|달|드)[가-힣]*|말\\s*(좀\\s*)?해\\s*(줘|주)[가-힣]*"
         + "|(회의|수업|일|미팅|운전|운동|통화|업무|볼일|용무|그거)?\\s*(끝나[가-힣]*|마치[가-힣]*|끝내[가-힣]*)"
         + "|시간\\s*(되|나|날)[가-힣]*|이따가?|나중에|바로|좀|꼭|빨리|최대한|오늘\\s*(안에|중에|중으로)?|저녁에|내일|혹시|그럼|그러면|(?<![가-힣])(네|예|아|어)(?![가-힣])");
@@ -3482,6 +3655,57 @@ final class AiCall {
         return byName;
     }
 
+    // ---------- 진행 기록: 전화가 울린 뒤 앱이 무엇을 보고 무엇을 했나(안 될 때 앱 화면에서 바로 보이게) ----------
+    static final int KEEP_TRACE = 160;
+    private static final java.util.ArrayDeque<String> TRACE = new java.util.ArrayDeque<>();
+    private static boolean traceLoaded;
+    private static final java.util.regex.Pattern PHONE_LIKE = java.util.regex.Pattern.compile("\\+?\\d[\\d\\- ]{5,}\\d");
+
+    /** 한 줄 남기고 그 줄(시각 붙은 것)을 돌려준다. 전화번호처럼 긴 숫자는 끝 두 자리만 남긴다 */
+    static synchronized String trace(Context c, String msg) {
+        loadTrace(c);
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        String m = msg == null ? "" : msg.replaceAll("\\s+", " ").trim();
+        java.util.regex.Matcher pm = PHONE_LIKE.matcher(m);
+        StringBuffer sb = new StringBuffer();
+        while (pm.find()) {
+            String d = pm.group().replaceAll("[^0-9]", "");
+            pm.appendReplacement(sb, "…" + (d.length() >= 2 ? d.substring(d.length() - 2) : d));
+        }
+        pm.appendTail(sb);
+        m = cut(sb.toString(), 160);
+        String line = String.format(java.util.Locale.ROOT, "%02d:%02d:%02d %s", k.get(java.util.Calendar.HOUR_OF_DAY), k.get(java.util.Calendar.MINUTE), k.get(java.util.Calendar.SECOND), m);
+        TRACE.addLast(line);
+        while (TRACE.size() > KEEP_TRACE) TRACE.pollFirst();
+        try { tracePrefs(c).edit().putString("trace", new JSONArray(TRACE).toString()).apply(); } catch (Exception e) { /* 화면에만 */ }
+        return line;
+    }
+
+    static synchronized JSONArray traceJson(Context c) {
+        loadTrace(c);
+        return new JSONArray(TRACE);
+    }
+
+    static synchronized void clearTrace(Context c) {
+        loadTrace(c);
+        TRACE.clear();
+        tracePrefs(c).edit().remove("trace").apply();
+    }
+
+    /** 진행 기록은 따로 둔다(한 줄마다 저장하는데, 통화 기록까지 든 큰 파일을 매번 다시 쓰지 않게) */
+    private static SharedPreferences tracePrefs(Context c) {
+        return c.getSharedPreferences(PREFS + "_trace", Context.MODE_PRIVATE);
+    }
+
+    private static void loadTrace(Context c) {
+        if (traceLoaded) return;
+        traceLoaded = true;
+        try {
+            JSONArray a = new JSONArray(tracePrefs(c).getString("trace", "[]"));
+            for (int i = Math.max(0, a.length() - KEEP_TRACE); i < a.length(); i++) TRACE.addLast(a.optString(i, ""));
+        } catch (Exception e) { /* 처음부터 */ }
+    }
+
     // ---------- 통화 기록(최근 40개) ----------
     static JSONArray log(Context c) {
         try {
@@ -3491,7 +3715,7 @@ final class AiCall {
         }
     }
 
-    static final int KEEP_LOG = 40, KEEP_AUDIO = 15;   // 기록은 40통, 상대 목소리 녹음은 최근 15통만(한 통에 최대 4MB쯤)
+    static final int KEEP_LOG = 40, KEEP_AUDIO = 15, KEEP_DETAIL = 10;   // 진행 기록 · 화면 구조 여러 장은 최근 10통만   // 기록은 40통, 상대 목소리 녹음은 최근 15통만(한 통에 최대 4MB쯤)
 
     static synchronized void addLog(Context c, JSONObject rec) {
         JSONArray old = log(c), out = new JSONArray();
@@ -3500,6 +3724,14 @@ final class AiCall {
             JSONObject o = old.optJSONObject(i);
             if (o == null) continue;
             if (out.length() >= KEEP_LOG) { deleteFiles(c, o); continue; }
+            if (out.length() >= KEEP_DETAIL) {   // 오래된 통화는 진행 기록 · 화면 구조를 덜어 낸다(기록 파일이 너무 커지지 않게)
+                o.remove("trace");
+                JSONObject d = o.optJSONObject("diag");
+                if (d != null) {
+                    d.remove("snapUi");
+                    d.remove("snapReveal");
+                }
+            }
             JSONArray a = o.optJSONArray("audio");
             if (out.length() >= KEEP_AUDIO && a != null && a.length() > 0) {   // 오래된 통화는 글만 남기고 녹음 파일은 지운다
                 deleteFiles(c, o);
@@ -3812,6 +4044,7 @@ import java.util.regex.Pattern;
 final class ScreenChat {
     static final String SELF = "com.pinpoint.radar";
     static final long STABLE_MS = 1400;     // 마지막 상대 말풍선이 이만큼 그대로면 다 말한 것
+    static final long STABLE_END_MS = 800;  // 끝에 마침표 · 물음표가 붙어 있으면(삼성이 한 말을 다 받아 적으면 붙인다) 이만큼만
     static final long LONG_TALK_MS = 9000;  // 계속 자라도 이만큼 지나면 그때까지를 한 번 읽는다(긴 말)
     static final long ASSIST_MS = 10000;    // 처음 이만큼은 왼쪽에 뜬 삼성 비서 안내를 상대 말로 착각하지 않게 본다
     static final int MOVE_TOL = 40;         // 말풍선 위치 흔들림 허용(픽셀)
@@ -3880,6 +4113,9 @@ final class ScreenChat {
     int callerSeen;                   // 지금까지 읽은 상대 말 수
     long firstUsAt = -1;              // 우리 쪽(삼성 비서) 말풍선이 처음 보인 때
     int firstUsLen;
+    private long lastAssistAt = -1;   // 삼성 비서가 (이 앱이 보낸 글이 아닌) 제 말을 새로 띄운 때 · 그 글자 수
+    private int lastAssistLen;
+    private final Set<String> assistNorms = new HashSet<>();   // 본 적 있는 삼성 비서 말(글이 늘어나면 새 글로 센다)
 
     ScreenChat(long now, String callerName, String callerNumber) {
         this.t0 = now;
@@ -3965,6 +4201,11 @@ final class ScreenChat {
         "스크리닝|어시스턴트|인공지능|자동\\s*응답|용건|성함|누구신지|무슨\\s*일로\\s*전화|어떤\\s*일로\\s*전화|전화를?\\s*받을\\s*수\\s*없|잠시만\\s*기다려\\s*주|"
             + "연결해\\s*드릴|빅스비|bixby|텍스트\\s*통화|메시지를?\\s*(남기|입력)|screening|assistant", Pattern.CASE_INSENSITIVE);
 
+    // 대화 사이에 끼는 삼성 안내(누가 한 말이 아니다): 텍스트 통화로 바뀜 · 스크리닝 시작/끝 · 상대가 끊음
+    private static final Pattern SYSTEM_NOTE = Pattern.compile(
+        "^(텍스트\\s*통화|통화\\s*스크리닝|스크리닝|음성\\s*통화|통화\\s*녹음)(으로|로|을|를|이|가)?\\s*(전환|시작|종료|연결)\\s*(되었습니다|됐습니다|되었어요|됐어요|했습니다|했어요|합니다|중입니다|중|됨)[.!]?$"
+            + "|^상대방?이\\s*(전화|통화)를?\\s*(끊었|종료했)|^통화가\\s*(종료|끝났)|^(text\\s*call|call\\s*screening)\\s*(started|ended)", Pattern.CASE_INSENSITIVE);
+
     // 말풍선 앞에 말한 사람 이름이 붙어 나오는 화면("상대방: 택배인데요", "AI 어시스턴트: 누구신가요?")
     private static final Pattern THEM_PREFIX = Pattern.compile("^(상대방|상대|발신자|통화\\s*상대|caller)\\s*[:：]\\s*", Pattern.CASE_INSENSITIVE);
     private static final Pattern US_PREFIX = Pattern.compile("^(나|저|AI(\\s*어시스턴트|\\s*비서)?|어시스턴트|비서|bixby|빅스비|you|me|assistant)\\s*[:：]\\s*", Pattern.CASE_INSENSITIVE);
@@ -3986,6 +4227,21 @@ final class ScreenChat {
     void sent(String text) {
         String n = norm(text);
         if (!n.isEmpty()) ours.add(n);
+    }
+
+    private final Set<String> oursShown = new HashSet<>();   // 화면에 말풍선으로 뜬 이 앱의 말(보낸 글이 정말 나갔는지 보려고)
+
+    /** 이 앱이 보낸 글이 화면에 말풍선으로 떴나 */
+    boolean shown(String text) {
+        String n = norm(text);
+        if (n.isEmpty()) return true;
+        for (String o : oursShown) {
+            if (o.equals(n)) return true;
+            int a = Math.min(n.length(), o.length()), b = Math.max(n.length(), o.length());
+            if (a >= 6 && (o.contains(n) || n.contains(o)) && a >= b * 0.6) return true;
+            if (a >= 6 && dice(n, o) >= 0.8) return true;
+        }
+        return false;
     }
 
     /** 지금 화면의 말풍선(위에서 아래로). 단추 · 통화 화면 글자 · 가운데 안내는 뺀다 */
@@ -4024,7 +4280,7 @@ final class ScreenChat {
                 named = Boolean.FALSE;
                 raw = raw.substring(pm.end()).trim();
             }
-            if (raw.isEmpty()) continue;
+            if (raw.isEmpty() || SYSTEM_NOTE.matcher(raw).find()) continue;   // '텍스트 통화로 전환되었어요' 같은 안내는 누구의 말도 아니다
             if (named != null && !isOurs(raw)) s = named;   // 이름표가 있으면 그대로 믿는다
             else if (isOurs(raw)) s = Boolean.FALSE;
             else if (s == null) {
@@ -4040,6 +4296,19 @@ final class ScreenChat {
             }
             out.add(new Bubble(s, raw, it.t));
         }
+        for (Bubble bb : out) if (!bb.them && oursShown.size() < 200 && isOurs(bb.raw)) oursShown.add(bb.norm);
+        // 삼성 비서의 말이 읽는 만큼 글이 늘어나며 뜨면, 늘어날 때마다 '다 읽을 때'를 뒤로 미룬다(맨 아래 삼성 비서 말풍선만 본다)
+        for (int i = out.size() - 1; i >= 0; i--) {
+            Bubble bb = out.get(i);
+            if (bb.them) continue;
+            if (isOurs(bb.raw)) break;   // 맨 아래 우리 쪽 말이 이 앱이 보낸 글이면 삼성 비서는 그 뒤에 말하지 않았다
+            if (assistNorms.size() > 200) assistNorms.clear();
+            if (assistNorms.add(bb.norm)) {
+                lastAssistAt = now;
+                lastAssistLen = bb.raw.length();
+            }
+            break;
+        }
         return out;
     }
 
@@ -4053,7 +4322,7 @@ final class ScreenChat {
         if (start > 0 && !seen.isEmpty()) {   // 마지막으로 읽은 상대 말풍선이 자랐다(같은 말풍선에 이어 말했다)
             Bubble cur = v.get(start - 1), last = seen.get(seen.size() - 1);
             if (cur.them && last.them && cur.norm.length() > last.norm.length() + 1 && cur.norm.startsWith(last.norm)) {
-                if (start < v.size() || steady(cur.norm, now)) {
+                if (start < v.size() || steady(cur.norm, cur.raw, now)) {
                     String add = tail(cur.raw, last.norm.length());
                     seen.set(seen.size() - 1, cur);
                     waitNorm = "";
@@ -4070,19 +4339,25 @@ final class ScreenChat {
             // 뒤에 우리 말풍선만 있으면(상대가 말을 시작한 사이 우리 말이 아래에 붙었다) 아직 자라는 중일 수 있다: 마지막 말풍선처럼 기다린다
             boolean onlyUsAfter = true;
             for (int k = i + 1; k < v.size() && onlyUsAfter; k++) if (v.get(k).them) onlyUsAfter = false;
-            if (bb.them && onlyUsAfter && !steady(bb.norm, now)) break;   // 아직 말하는 중일 수 있다
+            if (bb.them && onlyUsAfter && !steady(bb.norm, bb.raw, now)) break;   // 아직 말하는 중일 수 있다
             seen.add(bb);
             waitNorm = "";   // 확정할 때마다 기다리던 글을 비운다(다음 말이 앞말과 비슷하게 시작해도 새 말로 센다)
             if (bb.them) {
                 out.add(bb.raw);
                 callerSeen++;
+            } else if (!isOurs(bb.raw)) {   // 삼성 비서가 제 말(안내 · 되묻기)을 했다: 다 읽을 때까지 이 앱은 보내지 않는다
+                lastAssistAt = now;
+                lastAssistLen = bb.raw.length();
             }
         }
         return out;
     }
 
-    /** 같은 글이 STABLE_MS 동안 그대로였나(계속 바뀌어도 LONG_TALK_MS가 지나면 그때까지를 읽는다) */
-    private boolean steady(String n, long now) {
+    /**
+     * 같은 글이 STABLE_MS 동안 그대로였나(계속 바뀌어도 LONG_TALK_MS가 지나면 그때까지를 읽는다).
+     * 끝에 마침표 · 물음표 · 느낌표가 붙었으면 다 받아 적은 것이라 STABLE_END_MS만 기다린다(대답이 0.6초 빨라진다)
+     */
+    private boolean steady(String n, String raw, long now) {
         if (!n.equals(waitNorm)) {
             boolean sameTalk = !waitNorm.isEmpty() && (n.startsWith(waitNorm) || waitNorm.startsWith(n) || dice(n, waitNorm) >= 0.6);
             if (!sameTalk) talkSince = now;
@@ -4090,7 +4365,8 @@ final class ScreenChat {
             waitSince = now;
             return now - talkSince >= LONG_TALK_MS;
         }
-        return now - waitSince >= STABLE_MS || now - talkSince >= LONG_TALK_MS;
+        boolean done = raw != null && raw.trim().matches(".*[가-힣a-zA-Z0-9][.?!。]+[\"'”’)]*$");
+        return now - waitSince >= (done ? STABLE_END_MS : STABLE_MS) || now - talkSince >= LONG_TALK_MS;
     }
 
     /**
@@ -4170,7 +4446,7 @@ final class ScreenChat {
     }
 
     // ---------- 찾을 것: 입력 칸 · 보내기 · 입력 칸 열기 · 통화 스크리닝 시작 ----------
-    private static final Pattern INPUT_HINT = Pattern.compile("메시지|입력|답장|텍스트|글자|message|type|reply|text|input|edit|compose", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INPUT_HINT = Pattern.compile("메시지|입력|답장|텍스트|글자|작성|쓰기|message|msg|chat|type|reply|text|input|edit|compose", Pattern.CASE_INSENSITIVE);
 
     /** 글을 넣을 칸(전화 쪽 화면의 가장 아래 입력 칸, 메시지 입력 칸이면 먼저) */
     static Item findInput(List<Item> items) {
@@ -4229,18 +4505,26 @@ final class ScreenChat {
     }
 
     private static final Pattern REVEAL = Pattern.compile(
-        "텍스트\\s*통화|텍스트로\\s*(답장|대화|통화|말하기)|메시지\\s*(입력|작성|쓰기|보내기)|직접\\s*입력|키보드|입력하기|답장하기|글로\\s*답|"
+        "텍스트\\s*통화|텍스트로\\s*(답장|대화|통화|말하기)|메시지\\s*(입력|작성|쓰기)|직접\\s*입력|키보드|입력하기|답장하기|글로\\s*답|"
             + "type\\s*a?\\s*message|text\\s*call|reply\\s*with\\s*text|type\\s*(a\\s*)?reply", Pattern.CASE_INSENSITIVE);
     // 듣기·스피커: 누르면 상대 목소리가 폰에서 갑자기 나온다(회의 중에 거슬린다) — 사람이 직접 누를 때만
     private static final Pattern DANGER = Pattern.compile("받기|음성\\s*통화|통화로\\s*전환|끊기|거절|종료|듣기|들어\\s*보기|스피커|소리\\s*켜|음소거|answer|accept|decline|end|hang|listen|speaker|unmute", Pattern.CASE_INSENSITIVE);
 
     /** 입력 칸이 안 보일 때 여는 단추(텍스트 통화 · 메시지 입력). 받기 · 끊기 · 음성 통화로 바꾸기는 절대 고르지 않는다 */
+    // 갤럭시(원 UI 8.5) 스크리닝 화면 아래: '텍스트 통화' 단추와 '답장 보내기' 손잡이. 텍스트 통화가 먼저(내가 글로 대답하는 방식으로 바뀐다)
+    private static final Pattern REVEAL_2 = Pattern.compile("답장\\s*(보내기|쓰기|입력)|send\\s*a?\\s*reply", Pattern.CASE_INSENSITIVE);
+
     static Item findReveal(List<Item> items) {
+        Item r = findReveal(items, REVEAL);
+        return r != null ? r : findReveal(items, REVEAL_2);
+    }
+
+    private static Item findReveal(List<Item> items, Pattern p) {
         Item fallback = null;
         for (Item it : items) {
-            if (!callPkg(it.pkg) || it.editable) continue;
+            if (!callPkg(it.pkg) || it.editable || it.id.toLowerCase(java.util.Locale.ROOT).contains("reject")) continue;   // 울리는 화면의 '메시지 보내기'는 거절이다
             String lb = it.label();
-            if (lb.isEmpty() || lb.length() > 30 || !REVEAL.matcher(lb).find() || DANGER.matcher(lb).find()) continue;
+            if (lb.isEmpty() || lb.length() > 30 || !p.matcher(lb).find() || DANGER.matcher(lb).find()) continue;
             if (it.clickable) return it;
             if (fallback == null) fallback = it;
         }
@@ -4297,15 +4581,35 @@ final class ScreenChat {
 
     /** 고르는 창의 '통화 스크리닝'(또는 '텍스트 통화') 항목 */
     static Item findScreenChoice(List<Item> items) {
-        Item fallback = null;
+        Item text = null, other = null, textLoose = null, otherLoose = null;
         for (Item it : items) {
             if (!callPkg(it.pkg) || it.editable) continue;
             String lb = it.label().trim();
             if (lb.isEmpty() || lb.length() > 40 || !CHOICE.matcher(lb).find() || CHOICE_NO.matcher(lb).find()) continue;
-            if (it.clickable) return it;
-            if (fallback == null) fallback = it;
+            boolean isText = CHOICE_TEXT.matcher(lb).find();
+            if (it.clickable) {
+                if (isText && text == null) text = it;
+                else if (!isText && other == null) other = it;
+            } else if (isText && textLoose == null) textLoose = it;
+            else if (!isText && otherLoose == null) otherLoose = it;
         }
-        return fallback;
+        // 텍스트 통화가 먼저: 삼성 비서가 이름·용건을 되묻는 단계 없이 AI가 바로 글로 대답한다
+        return text != null ? text : other != null ? other : textLoose != null ? textLoose : otherLoose;
+    }
+
+    private static final Pattern CHOICE_TEXT = Pattern.compile("텍스트|text", Pattern.CASE_INSENSITIVE);
+
+    // '텍스트 통화'를 누른 뒤 뜰 수 있는 확인 창의 단추(처음 쓸 때 안내 · 바꿀까요?). 동의 · 허용 같은 약관 · 권한 창은 누르지 않는다
+    private static final Pattern CONFIRM = Pattern.compile(
+        "^(확인|시작|시작하기|전환|전환하기|계속|계속하기|텍스트\\s*통화\\s*(시작|하기)|텍스트\\s*통화로\\s*(전환|바꾸기)|ok|start|continue|switch)$", Pattern.CASE_INSENSITIVE);
+
+    static Item findConfirm(List<Item> items) {
+        for (Item it : items) {
+            if (!callPkg(it.pkg) || it.editable || !it.clickable) continue;
+            String lb = it.label().trim().replaceFirst("[,\\s]*(버튼|button)$", "");
+            if (!lb.isEmpty() && lb.length() <= 20 && CONFIRM.matcher(lb).find() && !DANGER.matcher(lb).find()) return it;
+        }
+        return null;
     }
 
     private static final Pattern MARK = Pattern.compile("스크리닝|텍스트\\s*통화|어시스턴트|call\\s*screening|screening|text\\s*call|assistant", Pattern.CASE_INSENSITIVE);
@@ -4329,20 +4633,34 @@ final class ScreenChat {
      * 메시지 입력 칸이 있거나, 누를 수 없는 '스크리닝' 표시 글과 좌우로 갈린 말풍선이 함께 있어야 한다
      * (울리는 화면의 '통화 스크리닝' 단추 글자는 말풍선이 없어서 걸리지 않는다)
      */
+    private static final Pattern STRONG_PHRASE = Pattern.compile("스크리닝\\s*중|screening\\s*(in\\s*progress|now)|is\\s*screening", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TEXT_CALL_BTN = Pattern.compile("^텍스트\\s*통화$|^text\\s*call$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REPLY_HANDLE = Pattern.compile("^답장\\s*보내기|^send\\s*a?\\s*reply", Pattern.CASE_INSENSITIVE);
+
     boolean screeningStrong(List<Item> items, int w) {
-        if (messageInput(findInput(items))) return true;
-        boolean mark = false, bubble = false;
+        return strongWhy(items, w).startsWith("확실");
+    }
+
+    /** 스크리닝 화면인지와 그 까닭(진행 기록용): "확실 · 문구 o 표시 o 말풍선 o 입력 x" */
+    String strongWhy(List<Item> items, int w) {
+        boolean input = messageInput(findInput(items));
+        boolean mark = false, bubble = false, phrase = false, textCall = false, reply = false;
         for (Item it : items) {
             if (!callPkg(it.pkg) || it.editable) continue;
-            String lb = it.label();
+            String lb = it.label().trim();
+            if (!phrase && lb.length() <= 40 && STRONG_PHRASE.matcher(lb).find()) phrase = true;
+            if (!textCall && TEXT_CALL_BTN.matcher(lb.replaceFirst("[,\\s]*(버튼|button)$", "")).find()) textCall = true;
+            if (!reply && REPLY_HANDLE.matcher(lb).find()) reply = true;
             if (!mark && !it.clickable && lb.length() <= 40 && STRONG.matcher(lb).find()) mark = true;
             if (!bubble && !it.clickable && it.text.trim().length() >= 2 && !isChrome(it.text) && side(it, w) != null && !STRONG.matcher(it.text).find()) bubble = true;
         }
-        return mark && bubble;
+        boolean sure = input || phrase || (textCall && reply) || (mark && bubble);
+        return (sure ? "확실" : "아님") + " · 문구 " + (phrase ? "o" : "x") + " 표시 " + (mark ? "o" : "x") + " 말풍선 " + (bubble ? "o" : "x")
+            + " 입력 " + (input ? "o" : "x") + " 텍스트통화 " + (textCall ? "o" : "x") + " 답장 " + (reply ? "o" : "x");
     }
 
     private static final Pattern TAKE_OVER = Pattern.compile(
-        "^(음성\\s*통화로\\s*전환|통화로\\s*전환|음성\\s*통화|전화\\s*받기|받기|통화하기|직접\\s*받기|answer|answer\\s*call|switch\\s*to\\s*(voice|call)(\\s*call)?|take\\s*(the\\s*)?call)([,\\s]*(버튼|button))?$", Pattern.CASE_INSENSITIVE);
+        "^(음성\\s*통화로\\s*전환|통화로\\s*전환|음성\\s*통화|음성으로\\s*(받기|전환|통화)|전화\\s*받기|받기|통화|통화하기|직접\\s*받기|직접\\s*통화|answer|answer\\s*call|switch\\s*to\\s*(voice|call)(\\s*call)?|take\\s*(the\\s*)?call)([,\\s]*(버튼|button))?$", Pattern.CASE_INSENSITIVE);
 
     /** 내가 넘겨받을 때 누를 단추(스크리닝 → 음성 통화). 사람이 'AI 멈추고 내가 통화'를 눌렀을 때만 쓴다 */
     static Item findTakeOver(List<Item> items) {
@@ -4368,6 +4686,23 @@ final class ScreenChat {
             if (lb.length() <= 60 && MARK_ANY.matcher(lb).find()) return true;
         }
         return false;
+    }
+
+    /**
+     * 통화 스크리닝이 돌고 있다는 확실한 낌새(어느 화면이든, 이 앱 빼고): '스크리닝'이 든 짧은 글(설정 메뉴는 빼고), 또는 전화 화면의
+     * '텍스트 통화' + '답장 보내기' 단추. '통화 어시스트'만으로는 아니다(내가 받은 보통 통화 화면에도 있다)
+     */
+    static boolean screeningSign(List<Item> items) {
+        boolean textCall = false, reply = false;
+        for (Item it : items) {
+            if (it.pkg.startsWith(SELF)) continue;
+            String lb = it.label().trim();
+            if (lb.length() <= 60 && STRONG.matcher(lb).find() && !lb.contains("설정") && !lb.toLowerCase(java.util.Locale.ROOT).contains("setting")) return true;
+            if (!callPkg(it.pkg)) continue;
+            if (TEXT_CALL_BTN.matcher(lb.replaceFirst("[,\\s]*(버튼|button)$", "")).find()) textCall = true;
+            if (REPLY_HANDLE.matcher(lb).find()) reply = true;
+        }
+        return textCall && reply;
     }
 
     /** 점검용 화면 구조: 전화 쪽 화면 요소를 한 줄씩(숫자는 #으로 가린다), 최대 maxChars 글자 */
@@ -4407,6 +4742,9 @@ final class ScreenChat {
     /** 상대가 말하는 중인가(다 말하기를 기다리는 말풍선이 있다): 이때는 끼어들지 않는다 */
     boolean callerTalking() { return !waitNorm.isEmpty(); }
 
+    /** 삼성 비서가 제 말을 다 읽을 때(한 글자 0.15초로 넉넉히). 없으면 -1 */
+    long assistBusyUntil() { return lastAssistAt < 0 ? -1 : lastAssistAt + 500 + Math.min(lastAssistLen, 120) * 150L; }
+
     /** 시험용: 지금까지 확정한 말풍선 */
     List<Bubble> seen() { return Collections.unmodifiableList(seen); }
 }
@@ -4416,15 +4754,21 @@ package com.pinpoint.radar;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 삼성 통화 스크리닝 화면으로 하는 대화의 진행(안드로이드 없이 시험할 수 있게 CallAssistService에서 떼어 냈다).
  * 0.4초마다 tick(화면, 시각)을 부르면 앱이 할 일(Act)을 돌려준다: 글 넣기 · 누르기 · 키보드 보내기 · 통화 화면 앞으로 · 화면 켜기 · 끊기 · 그만두기.
  *  - 상대 말(ScreenChat이 다 말했다고 본 것)에 CallBrain이 대답 → 차례로 입력 칸에 넣고, 0.4초 뒤 보내기를 누른다(입력 칸이 비면 보낸 것)
  *  - 삼성 비서가 앞말을 읽는 동안(글자 수로 넉넉히 잰다)에는 다음 말을 보내지 않는다
+ *  - 삼성 비서의 첫 안내가 끝나면(상대가 먼저 말하면 바로) '텍스트 통화'를 눌러 입력 칸을 연다: 그 뒤로는 삼성 비서가 묻지 않고 AI가 글로 대답한다.
+ *    입력 칸이 열리기 전에 상대가 한 말은 모았다가 열리면 한 번에 대답한다(같은 질문에 여러 번 대답하지 않게)
  *  - 첫마디: 삼성 비서 안내가 끝나고 3초 동안 상대가 말이 없으면 소개. 상대가 먼저 말하면 첫 대답에 AI 비서라고 밝힌다
  *  - 끝낼 때: 마지막 말을 다 읽을 때까지 기다렸다가 끊는다
  *  - 보내기가 안 되면 키보드의 보내기, 그래도 안 되면 이 통화는 읽기만 한다(못 보낸 말은 기록에 '전하지 못함')
@@ -4433,7 +4777,7 @@ import java.util.Map;
 final class ScreenDriver {
     /** 앱이 할 일 */
     static final class Act {
-        static final String SET_TEXT = "setText", CLICK = "click", IME = "ime", SHOW = "show", WAKE = "wake", HANG_UP = "hangUp", FINISH = "finish";
+        static final String SET_TEXT = "setText", PASTE = "paste", CLICK = "click", IME = "ime", SHOW = "show", WAKE = "wake", HANG_UP = "hangUp", FINISH = "finish";
         final String kind;
         final int idx;       // 화면 요소 번호(ScreenChat.Item.idx)
         final int climb;     // 누를 수 없으면 몇 단계 위 부모까지 올라가 누를지
@@ -4455,12 +4799,25 @@ final class ScreenDriver {
     final CallBrain brain;
     final ScreenChat chat;
     final Map<String, Object> diag = new LinkedHashMap<>();
+    private final List<String> notes = new ArrayList<>();     // 진행 기록에 남길 일(앱이 tick마다 가져간다)
+    private final List<String> pending = new ArrayList<>();   // 입력 칸이 열리기 전에 상대가 한 말(열리면 한 번에 대답)
+    private final Map<String, String> kinds = new HashMap<>();   // 보낼 차례에 있는 말 → 대답 종류(상대가 또 말하면 버릴지 합칠지 정한다)
+    private String carry;            // 못 보낸 앞 대답 가운데 이번 대답 앞에 붙일 것(묻는 꼬리는 뗀 것)
+    private String carryMsg;         // 못 보낸 용건 받았다는 대답: 이번 대답이 끝인사일 때만 앞에 붙인다(끊기 전에 받았다고 알려 주게)
+    private boolean disclosedSent;   // AI라고 밝힌 말을 실제로 보냈다
+    private boolean byeSent;         // 끝인사를 실제로 보냈다(그 뒤 상대가 또 말해도 같은 인사를 되풀이하지 않는다)
+    // 상대가 또 말해도 버리지 않을 대답: 물은 것에 한 대답 · 급하다 · 돈 · 연락 달라는 말을 받았다는 대답
+    private static final Set<String> KEEP_KINDS = new HashSet<>(Arrays.asList("ai", "recq", "when", "money", "urgent", "callback"));
+    private static final Set<String> MSG_KINDS = new HashSet<>(Arrays.asList("message", "just", "later"));
     private final boolean clicked;   // 이 앱이 '통화 스크리닝' 단추를 눌러 시작했다(삼성이 스스로 받은 것이 아니다)
     private final long startAt, maxMs;
     private final ArrayDeque<String> outbox = new ArrayDeque<>();
     private String sending, endWhy = "", byeText;
-    private long lastAct, speakUntil, endAt, sendAt, revealAt, uiLostAt, clickDue;
-    private int sendTries, reveals, userTyping;
+    private long lastAct, speakUntil, endAt, sendAt, revealAt, uiLostAt, clickDue, confirmAt, uiSeenAt = -1;
+    private int sendTries, reveals, confirms, userTyping, pasteTries, notShown;
+    private String lastSent;   // 마지막으로 보낸 글: 몇 초 안에 화면에 말풍선으로 뜨는지 본다(안 뜨면 진행 기록에)
+    private long lastSentAt;
+    private boolean revealMissNoted;
     int sentCount, heardCount;
     private boolean introDone, disclosed, ending, timeUp, ownerDone, inputSeen, uiSeen, observer, shownOnce, done;
 
@@ -4477,6 +4834,22 @@ final class ScreenDriver {
 
     boolean observer() { return observer; }
 
+    /** 진행 기록에 남길 일을 가져간다(가져가면 비운다) */
+    List<String> takeNotes() {
+        List<String> out = new ArrayList<>(notes);
+        notes.clear();
+        return out;
+    }
+
+    private void note(String s) {
+        if (notes.size() < 30) notes.add(s);
+    }
+
+    private static String shortLabel(String s) {
+        String t = s == null ? "" : s.replaceAll("\\s+", " ").trim();
+        return t.length() <= 20 ? t : t.substring(0, 20) + "…";
+    }
+
     /** 삼성 비서가 이 앱의 말을 읽는 중(이라고 보는 때) */
     boolean speaking(long now) { return sending != null || now < speakUntil; }
 
@@ -4486,11 +4859,17 @@ final class ScreenDriver {
         if (done) return acts;
         boolean ui = chat.screeningUi(items, w);
         ScreenChat.Item input = ScreenChat.findInput(items);
-        if (input != null && !ui) input = null;   // 통화 키패드 숫자 칸 같은 것
+        if (input != null && !ui) {
+            if (reveals > 0 || inputSeen) ui = true;   // '텍스트 통화'로 연 입력 칸이다(텍스트 통화 화면에는 스크리닝 표시가 없을 수 있다)
+            else input = null;                         // 통화 키패드 숫자 칸 같은 것
+        }
         if (ui) {
             if (!uiSeen) {
                 uiSeen = true;
+                uiSeenAt = now;
                 diag.put("ui", "seen");
+                diag.put("snapUi", ScreenChat.snapshot(items, w, h, 1500));   // 처음 본 스크리닝 화면(단추 이름을 맞추려고)
+                note("스크리닝 화면 봄");
             }
             uiLostAt = 0;
         }
@@ -4498,6 +4877,7 @@ final class ScreenDriver {
             inputSeen = true;
             diag.put("input", "found");
             if (!diag.containsKey("snap")) diag.put("snap", ScreenChat.snapshot(items, w, h, 1500));
+            note("입력 칸 찾음" + (reveals > 0 ? " (‘" + shortLabel(String.valueOf(diag.get("reveal"))) + "’ 누른 뒤)" : ""));
         }
         if (!uiSeen) {   // 아직 스크리닝 화면을 못 봤다: 3초 뒤 통화 화면을 앞으로. 15초 동안 끝내 못 보면 그만둔다
             if (now - startAt > 3000 && !shownOnce) {
@@ -4507,6 +4887,7 @@ final class ScreenDriver {
             if (now - startAt > 15000) {
                 diag.put("ui", "none");
                 diag.put("snap", ScreenChat.snapshot(items, w, h, 1500));
+                note("15초 동안 스크리닝 화면을 못 봄");
                 // 이 앱이 단추를 눌렀는데 그 화면이 한 번도 안 보였다: 보통 통화로 받아진 것일 수 있어 끊는다(상대가 아무도 없는 전화를 붙들지 않게).
                 // 다만 알림 같은 곳에 스크리닝 표시가 있거나 삼성이 스스로 받은 통화면 끊지 않고 물러난다
                 if (clicked && !ScreenChat.markAnywhere(items)) end(acts, Act.HANG_UP, "통화 스크리닝 화면이 안 보여서 끊음");
@@ -4521,6 +4902,7 @@ final class ScreenDriver {
                 uiLostAt = now;
                 acts.add(new Act(Act.SHOW, -1, 0, null));
             } else if (now - uiLostAt > 6000) {
+                note("스크리닝 화면이 사라짐(직접 받은 것으로 봄)");
                 end(acts, Act.FINISH, "직접 통화");
                 return acts;
             }
@@ -4538,7 +4920,26 @@ final class ScreenDriver {
             lastAct = now;
             heardCount++;
             introDone = true;
-            reply(brain.heard(said));
+            note("상대 말 " + heardCount + " · " + said.length() + "자" + (!inputSeen && !observer ? " (입력 칸 열리면 대답)" : ""));
+            if (!inputSeen && !observer) pending.add(said);   // 아직 글로 대답할 수 없다: 모았다가 한 번에
+            else if ((!outbox.isEmpty() || (sending != null && clickDue > 0)) && !timeUp && !ownerDone && brain.isReaction(said)) {
+                brain.noteHeard(said);   // 못 보낸 대답이 있는데 "네" · "여보세요?" 같은 맞장구만 했다: 그 대답을 그대로 보낸다
+                note("맞장구라 앞 대답을 그대로 보냄");
+            } else {
+                supersede();   // 그새 또 말했다: 못 보낸 앞 대답은 버리거나(맞장구 · 인사) 이번 대답에 합친다(물은 것에 한 대답)
+                reply(brain.heard(said));
+            }
+        }
+        if ((inputSeen || observer) && !pending.isEmpty()) flushPending();
+        takeOver(items, input, w, h, now, acts);
+        if (done) return acts;
+        if (lastSent != null && now - lastSentAt > 6000) {   // 보낸 지 6초가 지나도 말풍선이 안 떴다: 진행 기록에
+            if (!chat.shown(lastSent)) {
+                notShown++;
+                diag.put("notShown", notShown);
+                note("보낸 글이 6초가 지나도 화면에 안 보여요(상대가 못 들었을 수 있어요)");
+            }
+            lastSent = null;
         }
         if (!introDone) {   // 첫마디: 삼성 비서 안내가 끝나고 3초 동안 상대가 말이 없으면(안내가 안 보이면 8초 뒤)
             if (chat.callerSeen > 0) introDone = true;
@@ -4549,11 +4950,12 @@ final class ScreenDriver {
                     lastAct = now;
                     String intro = brain.screenIntro();
                     outbox.add(intro);
+                    kinds.put(intro, "intro");
                     if (intro.contains("AI")) disclosed = true;
                 }
             }
         }
-        if (introDone && !ending && outbox.isEmpty() && sending == null && now > speakUntil && now - lastAct > 14000) {
+        if (introDone && inputSeen && !ending && outbox.isEmpty() && sending == null && now > speakUntil && now - lastAct > 14000) {
             lastAct = now;   // 오래 조용하면 묻는다(CallBrain이 몇 번 뒤 인사하고 끊는다)
             reply(brain.silence());
         }
@@ -4583,19 +4985,32 @@ final class ScreenDriver {
             if (says) unsent(r.say);
             return;
         }
+        if (ending && r.end && byeSent) {   // 끝인사(광고 거절 · 사기 끊기 포함)를 이미 보냈다: 또 인사하지 않고 그대로 끊는다
+            if (says) brain.dropAi(r.say);
+            return;
+        }
         if (ending && !r.end && says) {
             ending = false;
             endAt = 0;
             endWhy = "";
+            byeSent = false;
             if (byeText != null && outbox.remove(byeText)) {
                 unsent(byeText);
                 if (byeText.contains("AI")) disclosed = outbox.stream().anyMatch(x -> x.contains("AI"));   // 접은 끝인사에 AI라고 밝힌 말이 있었다
             }
             byeText = null;
         }
+        String pre = carry;
+        if (r.end && carryMsg != null) pre = pre == null ? carryMsg : pre + " " + carryMsg;   // 끝인사 앞에는 용건 받았다는 말도
+        if (says && pre != null) r = brain.joinAfter(pre, r);   // 못 보낸 앞 대답을 앞에 붙여 한 번에
+        carry = null;
+        carryMsg = null;
         if (says && !disclosed) r = brain.disclosed(r);   // 아직 AI라고 밝힌 말을 보낸 적이 없다: 이번 말에 붙인다(말없는 대답이면 다음 말에)
         if (says && r.say.contains("AI")) disclosed = true;
-        if (says) outbox.add(r.say);
+        if (says) {
+            outbox.add(r.say);
+            kinds.put(r.say, r.kind == null ? "" : r.kind);
+        }
         if (r.end) {
             if (!ending) endAt = 0;
             ending = true;
@@ -4630,6 +5045,139 @@ final class ScreenDriver {
         return true;
     }
 
+    /**
+     * 삼성 비서 대신 AI가 말할 수 있게 입력 칸을 연다: 스크리닝 화면이 보이고 삼성 비서의 첫 안내를 다 읽으면(상대가 먼저 말했거나
+     * 할 말이 생기면 바로) '텍스트 통화'(없으면 '답장 보내기')를 누른다. 2초 간격으로 세 번까지. 누른 뒤 확인 창이 뜨면 누른다.
+     * 스크리닝 화면을 본 지 16초가 지나도 입력 칸이 없으면 이 통화는 상대 말만 적는다(읽기만)
+     */
+    private void takeOver(List<ScreenChat.Item> items, ScreenChat.Item input, int w, int h, long now, List<Act> acts) {
+        if (inputSeen || observer || done || input != null || !uiSeen) return;
+        if (reveals > 0 && confirms < 2 && now - revealAt >= 900 && now - revealAt <= 6000 && now - confirmAt >= 1200) {
+            ScreenChat.Item cf = ScreenChat.findConfirm(items);
+            if (cf != null) {
+                confirmAt = now;
+                confirms++;
+                diag.put("confirm", cf.label());
+                note("‘" + shortLabel(cf.label()) + "’ 누름(확인 창)");
+                acts.add(new Act(Act.CLICK, cf.idx, 0, "confirm"));
+                return;
+            }
+        }
+        if (reveals > 0 && !diag.containsKey("snapReveal") && now - revealAt >= 2500) diag.put("snapReveal", ScreenChat.snapshot(items, w, h, 1500));   // 누른 뒤 화면
+        boolean want = now >= takeAt() || !pending.isEmpty() || !outbox.isEmpty();
+        if (want && reveals < 3 && now - revealAt >= 2000) {
+            ScreenChat.Item rv = ScreenChat.findReveal(items);
+            if (rv != null) {
+                revealAt = now;
+                reveals++;
+                diag.put("reveal", rv.label());
+                note("‘" + shortLabel(rv.label()) + "’ 누름" + (reveals > 1 ? " · " + reveals + "번째" : "") + " (AI가 글로 대답하려고)");
+                acts.add(new Act(Act.CLICK, rv.idx, rv.clickable ? 0 : 1, "reveal"));
+                return;
+            }
+            if (!revealMissNoted && now - uiSeenAt > 6000) {
+                revealMissNoted = true;
+                note("‘텍스트 통화’ 단추가 안 보여요");
+                if (!diag.containsKey("snapReveal")) diag.put("snapReveal", ScreenChat.snapshot(items, w, h, 1500));
+            }
+        }
+        if (now - uiSeenAt > 16000 && (reveals >= 3 || now - revealAt > 6000)) {
+            diag.put("input", "none");
+            if (!diag.containsKey("snap")) diag.put("snap", ScreenChat.snapshot(items, w, h, 1500));
+            observer = true;
+            note("입력 칸을 못 찾아 상대 말만 적어요");
+            if (!pending.isEmpty()) flushPending();
+        }
+    }
+
+    /** 삼성 비서가 안내(와 질문)를 다 읽었을 때. 상대가 먼저 말했으면 바로(그 말에 AI가 대답해야 한다) */
+    private long takeAt() {
+        if (chat.callerSeen > 0) return uiSeenAt;
+        long busy = chat.assistBusyUntil();   // 삼성 비서의 마지막 말(글이 늘어나며 뜨면 늘어난 만큼)
+        if (busy >= 0) return Math.max(uiSeenAt + 1500, busy);
+        if (chat.firstUsAt >= 0) return Math.max(uiSeenAt + 1500, chat.firstUsAt + 1200 + Math.min(chat.firstUsLen, 80) * 150L);
+        return uiSeenAt + 3500;
+    }
+
+    /**
+     * 상대가 또 말했는데 앞 대답을 아직 못 보냈다(삼성 비서가 앞말을 읽는 중 · 상대가 말하는 중): 늦은 대답을 차례로 보내면 대화가 한 박자씩 밀린다.
+     * 맞장구 · 인사 · 소개 · 끝인사는 버리고(소개는 다음 대답에 다시 붙는다), 물은 것에 한 대답은 묻는 꼬리를 떼어 이번 대답 앞에 붙인다.
+     * 입력 칸에 넣기만 하고 아직 보내기를 안 누른 글도 같이 정리한다. 시간 초과 인사 · 내가 고른 말은 건드리지 않는다
+     */
+    private void supersede() {
+        if (timeUp || ownerDone) return;
+        if (sending != null && clickDue > 0) {   // 넣기만 했다(다음 글을 넣으면 덮인다)
+            outbox.addFirst(sending);
+            sending = null;
+            clickDue = 0;
+            sendTries = 0;
+        }
+        if (outbox.isEmpty()) return;
+        StringBuilder keep = new StringBuilder(), msg = new StringBuilder();
+        int dropped = 0, kept = 0;
+        for (String x : outbox) {
+            boolean bye = x.equals(byeText);
+            String k = kinds.getOrDefault(x, "");
+            brain.dropAi(x);
+            if (bye) {
+                byeText = null;
+                ending = false;
+                endAt = 0;
+                endWhy = "";
+            }
+            String c = "";
+            if (!bye && KEEP_KINDS.contains(k) && !("ai".equals(k) && disclosedSent)) {   // AI냐는 물음: 이미 AI라고 밝힌 말을 보냈으면 버린다
+                c = CallBrain.stripPrompt(disclosedSent && "when".equals(k) ? brain.dropStatus(x) : x);
+                if (!c.isEmpty()) keep.append(keep.length() > 0 ? " " : "").append(c);
+            } else if (!bye && MSG_KINDS.contains(k)) {
+                c = CallBrain.stripPrompt(x);
+                if (!c.isEmpty()) msg.append(msg.length() > 0 ? " " : "").append(c);
+            }
+            if (!c.isEmpty()) kept++;
+            else dropped++;
+        }
+        outbox.clear();
+        kinds.clear();
+        carry = keep.length() > 0 ? keep.toString() : null;
+        carryMsg = msg.length() > 0 ? msg.toString() : null;
+        disclosed = disclosedSent || (carry != null && carry.contains("AI"));
+        note("상대가 또 말해서 못 보낸 대답 " + (dropped > 0 ? dropped + "개 버림" : "") + (dropped > 0 && kept > 0 ? " · " : "") + (kept > 0 ? kept + "개는 다음 대답에 붙임" : ""));
+    }
+
+    /**
+     * 입력 칸이 열리기 전에 들은 말(삼성 비서에게 한 말)에 대답 하나로 답한다.
+     * '네' · '아니' · '여보세요?' · '누구세요?' 같은 반응은 삼성 비서의 물음에 한 것이라 기록에만 남기고(끝인사로 받지 않는다),
+     * 나머지는 한 줄씩 CallBrain에 주되 마지막 대답만 보낸다(앞 대답은 보내지 않았으니 기록에서 뺀다).
+     * 반응뿐이었으면 소개를 한다
+     */
+    private void flushPending() {
+        List<String> lines = new ArrayList<>(pending);
+        pending.clear();
+        CallBrain.Reply last = null;
+        boolean closed = false;
+        for (String line : lines) {
+            if (closed || brain.isReaction(line)) {   // 끝인사를 정한 뒤의 말 · 삼성 비서에게 한 반응: 기록만
+                brain.noteHeard(line);
+                continue;
+            }
+            CallBrain.Reply r = brain.heard(line);
+            if (r == null) continue;
+            if (last != null && last.say != null && !last.say.trim().isEmpty()) brain.dropAi(last.say);
+            last = r;
+            closed = r.end;   // 광고 거절 · 끝인사: 뒤의 말에는 대답하지 않는다
+        }
+        if (last != null && (last.end || (last.say != null && !last.say.trim().isEmpty()))) {
+            reply(last);
+            return;
+        }
+        if (!timeUp && !ownerDone && !ending) {   // 반응뿐이었다: 누구인지 · 왜 대신 받았는지부터
+            String intro = brain.screenIntro();
+            outbox.add(intro);
+            kinds.put(intro, "intro");
+            if (intro.contains("AI")) disclosed = true;
+        }
+    }
+
     /** 보내기: 글 넣기 → 다음 번(0.4초 뒤)에 보내기 누르기 → 입력 칸이 비면 보낸 것 */
     private void pump(List<ScreenChat.Item> items, ScreenChat.Item input, long now, int w, int h, List<Act> acts) {
         if (observer) {
@@ -4643,6 +5191,14 @@ final class ScreenDriver {
                 sendAt = now;
                 return;
             }
+            if (clickDue > 0 && now >= clickDue && input != null && pasteTries == 0 && !typedIn(input, sending)) {   // 넣은 글이 입력 칸에 안 보인다: 붙여넣기로 한 번 더
+                pasteTries = 1;
+                clickDue = now + 450;
+                note("입력 칸에 글이 안 보여 붙여넣기로 다시");
+                diag.put("typedBy", "paste");
+                acts.add(new Act(Act.PASTE, input.idx, 0, sending));
+                return;
+            }
             if (clickDue > 0 && now >= clickDue) {   // 글을 넣은 뒤에야 보내기 단추가 켜지는 화면이 있어 한 번 쉬고 누른다
                 clickDue = 0;
                 ScreenChat.Item send = ScreenChat.findSend(items, input);
@@ -4654,9 +5210,14 @@ final class ScreenDriver {
                 }
                 return;
             }
+            if (clickDue > 0) return;   // 아직 보내기를 누르기 전(입력 칸이 넣은 글을 안 보여 주는 화면에서 '비었다 = 보냈다'로 잘못 세지 않게)
             boolean cleared = input == null || ScreenChat.norm(input.text).isEmpty() || !ScreenChat.norm(input.text).equals(ScreenChat.norm(sending));
             if (cleared) {
                 sentCount++;
+                lastSent = sending;
+                lastSentAt = now;
+                if (sending.contains("AI")) disclosedSent = true;
+                if (sending.equals(byeText)) byeSent = true;
                 if (!diag.containsKey("sendHow")) diag.put("sendHow", "button");
                 speakUntil = now + 1500 + sending.length() * 170L;   // 삼성 비서가 읽는 동안(한국어 초당 5~6자, 넉넉히)
                 if (ending) endAt = speakUntil + 800;
@@ -4671,26 +5232,11 @@ final class ScreenDriver {
             }
             return;
         }
-        if (outbox.isEmpty() || now < speakUntil - 300 || chat.callerTalking()) return;   // 삼성 비서가 앞말을 다 읽고, 상대가 말을 마친 뒤에
-        if (input == null) {   // 입력 칸이 처음부터 안 보이면 '텍스트 통화' 같은 단추로 두 번까지 열어 본다(한 번 보였다가 사라진 뒤에는 아무것도 안 누른다)
-            if (!inputSeen && reveals < 2 && now - revealAt > 1500) {
-                revealAt = now;
-                reveals++;
-                ScreenChat.Item rv = ScreenChat.findReveal(items);
-                if (rv != null) {
-                    diag.put("reveal", rv.label());
-                    acts.add(new Act(Act.CLICK, rv.idx, rv.clickable ? 0 : 1, "reveal"));
-                    return;
-                }
-            }
-            if (!inputSeen && now - startAt > 12000) {
-                diag.put("input", "none");
-                if (!diag.containsKey("snap")) diag.put("snap", ScreenChat.snapshot(items, w, h, 1500));
-                observer = true;
-            }
-            return;
-        }
+        if (outbox.isEmpty() || now < speakUntil - 300 || now < chat.assistBusyUntil() || chat.callerTalking()) return;   // 삼성 비서가 앞말(제 말도)을 다 읽고, 상대가 말을 마친 뒤에
+        if (input == null) return;   // 입력 칸이 열릴 때까지(takeOver가 연다. 한 번 보였다가 사라졌으면 다시 보일 때까지)
         String text = outbox.poll();
+        pasteTries = 0;
+        note("보냄 " + (sentCount + 1) + " · " + text.length() + "자");
         acts.add(new Act(Act.SET_TEXT, input.idx, 0, text));
         chat.sent(text);   // 화면에 다시 보이면 우리 말로 친다
         sending = text;
@@ -4699,9 +5245,18 @@ final class ScreenDriver {
         clickDue = now + 250;
     }
 
+    /** 넣은 글이 입력 칸에 보이나(입력 칸이 글을 안 알려 주는 화면도 있어, 비어 있지 않고 다른 글이면 안 보이는 것으로) */
+    private static boolean typedIn(ScreenChat.Item input, String text) {
+        String have = ScreenChat.norm(input.text), want = ScreenChat.norm(text);
+        if (want.isEmpty()) return true;
+        if (have.isEmpty()) return false;
+        return have.contains(want) || (want.contains(have) && have.length() >= want.length() * 0.6);
+    }
+
     /** 앱이 할 일을 하지 못했다(노드가 사라졌거나 거절) */
     void failed(Act a, List<ScreenChat.Item> items, int w, int h) {
         if (done) return;
+        if (Act.CLICK.equals(a.kind) && ("reveal".equals(a.text) || "confirm".equals(a.text))) note("‘" + ("reveal".equals(a.text) ? shortLabel(String.valueOf(diag.get("reveal"))) : shortLabel(String.valueOf(diag.get("confirm")))) + "’을(를) 누르지 못했어요");
         if (Act.SET_TEXT.equals(a.kind)) {
             failSend(items, w, h, "setTextFail");
         } else if (Act.CLICK.equals(a.kind) && "send".equals(a.text) && sending != null && sendTries == 1) {
@@ -4710,12 +5265,28 @@ final class ScreenDriver {
     }
 
     private void failSend(List<ScreenChat.Item> items, int w, int h, String how) {
+        note("setTextFail".equals(how) ? "입력 칸에 글을 넣지 못해 상대 말만 적어요" : "보내기가 안 돼 상대 말만 적어요");
         diag.put("sendHow", how);
         diag.put("snap", ScreenChat.snapshot(items, w, h, 1500));
         if (sending != null) unsent(sending);
         sending = null;
         clickDue = 0;
         observer = true;
+    }
+
+    /** 끝날 때까지 대답하지 못한 말: 기록(요약)에는 남기고, 그 말에 지은 대답은 보내지 않았으니 기록에서 뺀다 */
+    private void drainPending() {
+        if (pending.isEmpty() || done) return;
+        List<String> lines = new ArrayList<>(pending);
+        pending.clear();
+        for (String line : lines) {
+            if (brain.isReaction(line)) {
+                brain.noteHeard(line);
+                continue;
+            }
+            CallBrain.Reply r = brain.heard(line);
+            if (r != null && r.say != null && !r.say.trim().isEmpty()) brain.dropAi(r.say);
+        }
     }
 
     /** 보내지 못한 대답은 기록에 그렇게 적는다(상대가 듣지 못한 말을 들은 것처럼 남기지 않게) */
@@ -4731,6 +5302,8 @@ final class ScreenDriver {
     }
 
     private void end(List<Act> acts, String kind, String why) {
+        drainPending();
+        note("끝: " + why);
         done = true;
         diag.put("heard", heardCount);
         diag.put("sent", sentCount);
@@ -4740,6 +5313,7 @@ final class ScreenDriver {
 
     /** 밖에서 끝났을 때(상대가 끊음 · 내가 멈춤): 기록용 숫자를 채운다 */
     void close() {
+        drainPending();
         done = true;
         diag.put("heard", heardCount);
         diag.put("sent", sentCount);
@@ -5190,7 +5764,7 @@ public class CallAssistService extends AccessibilityService {
     private final Map<String, Runnable> ttsDone = new HashMap<>();
     private BroadcastReceiver phoneReceiver;
     private String lastState = TelephonyManager.EXTRA_STATE_IDLE;
-    private String ringNumber;
+    private String ringNumber, lastRingNumber;
     private long ringAt;                       // 벨이 울리기 시작한 때(원링 알아보기)
     private boolean spamChecked, spamHandled;   // 이번 벨에서 스팸 번호를 확인했나 · 스팸이라 받지 않기로 했나
     private boolean ruleChecked;                 // 이번 벨에서 '사람마다 다르게'를 번호로 확인했나
@@ -5206,7 +5780,61 @@ public class CallAssistService extends AccessibilityService {
     private int savedCallVol = -1, savedMusicVol = -1;
     private PowerManager.WakeLock wake;
     private long offhookAt;                    // 대신 받은 때(인사를 너무 일찍 하지 않게)
+    private long screenClickAt, idleAt;                // 통화 스크리닝(통화 어시스트) 단추를 누른 때: 늦게 이어져도 이 앱이 시작한 것으로 본다
+    private boolean joinMarkSeen;              // 이어서 대답할지 보는 동안 스크리닝 표시를 본 적 있나
+    private String joinWhy = "";               // 마지막으로 본 스크리닝 판단(바뀔 때만 진행 기록에)
+    private final ArrayList<String> callTrace = new ArrayList<>();   // 이번 전화의 진행 기록(통화 기록에 붙인다)
     static volatile String fgsState = "";   // 포그라운드 서비스: "" 안 씀 · start 켜는 중 · ok 켜짐 · denied … 못 켬(점검 결과에 남긴다)
+
+    // ---------- 진행 기록 ----------
+    /** 진행 기록에 한 줄: 앱 화면의 '최근 진행 기록'과 이번 통화 기록에 남는다(안 될 때 어디서 멈췄는지 보려고) */
+    void t(String msg) {
+        try {
+            String line = AiCall.trace(this, msg);
+            if (callTrace.size() < 150) callTrace.add(line);
+        } catch (Throwable e) { /* 기록을 못 해도 통화는 계속 */ }
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private boolean batteryFree() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 화면이 켜졌나 · 잠겼나(진행 기록용: 잠긴 화면에서 글을 쓸 수 있는지 보려고) */
+    private String screenState() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            return "화면 " + (pm != null && pm.isInteractive() ? "켜짐" : "꺼짐") + " · " + (km != null && km.isKeyguardLocked() ? "잠김" : "안 잠김");
+        } catch (Exception e) {
+            return "화면 상태 모름";
+        }
+    }
+
+    /** 오류를 한 줄로: 종류 · 내용 · 이 앱 안에서 난 곳 */
+    static String errText(Throwable e) {
+        String where = "";
+        for (StackTraceElement f : e.getStackTrace()) {
+            if (f.getClassName().startsWith("com.pinpoint.radar")) {
+                where = " @" + f.getClassName().replace("com.pinpoint.radar.", "") + "." + f.getMethodName() + ":" + f.getLineNumber();
+                break;
+            }
+        }
+        String m = e.getMessage();
+        return e.getClass().getSimpleName() + (m == null ? "" : ": " + (m.length() > 80 ? m.substring(0, 80) : m)) + where;
+    }
 
     // ---------- 서비스 생명 주기 ----------
     @Override
@@ -5220,13 +5848,18 @@ public class CallAssistService extends AccessibilityService {
             @Override
             @SuppressWarnings("deprecation")
             public void onReceive(Context c, Intent i) {
-                onPhoneState(i.getStringExtra(TelephonyManager.EXTRA_STATE), i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER));
+                try {
+                    onPhoneState(i.getStringExtra(TelephonyManager.EXTRA_STATE), i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER));
+                } catch (Throwable e) {   // 여기서 죽으면 접근성 서비스가 통째로 멈춘다: 기록만 하고 넘어간다
+                    t("오류(전화 상태): " + errText(e));
+                }
             }
         };
         IntentFilter f = new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(phoneReceiver, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(phoneReceiver, f);
         setLive(null, "대기 중");
+        t("접근성 서비스 연결됨 · 안드로이드 " + Build.VERSION.SDK_INT + " · 앱 " + versionName() + " · 배터리 최적화 " + (batteryFree() ? "빠짐" : "걸림(재워질 수 있음)"));
     }
 
     /**
@@ -5309,6 +5942,7 @@ public class CallAssistService extends AccessibilityService {
 
     private void shutdown() {
         if (instance == null) return;
+        t("접근성 서비스 꺼짐");
         instance = null;
         try { unregisterReceiver(phoneReceiver); } catch (Exception e) { /* 이미 해제됨 */ }
         cancelAnswer();
@@ -5401,15 +6035,24 @@ public class CallAssistService extends AccessibilityService {
     private void onPhoneState(String state, String number) {
         if (state == null) return;
         if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
+            boolean hadNumber = ringNumber != null && !ringNumber.trim().isEmpty();
             if (number != null && !number.isEmpty()) ringNumber = number;   // 번호는 두 번째 방송에만 올 때가 있다
             if (TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) {
+                if (!hadNumber && ringNumber != null && !ringNumber.trim().isEmpty())
+                    t("번호 받음 · " + (lookupName(ringNumber) != null ? "연락처에 있음" : "연락처에 없음"));
                 applyRuleLate();
                 checkRingSpam();
                 return;
             }
             boolean busy = TelephonyManager.EXTRA_STATE_OFFHOOK.equals(lastState);   // 통화 중에 온 두 번째 전화는 건드리지 않는다
             lastState = state;
-            if (busy) return;
+            if (busy) {
+                t("통화 중에 다른 전화가 옴 · 건드리지 않아요");
+                return;
+            }
+            callTrace.clear();
+            screenClickAt = 0;
+            t("벨 울림 · 번호 " + (ringNumber != null && !ringNumber.trim().isEmpty() ? (lookupName(ringNumber) != null ? "있음(연락처)" : "있음(연락처에 없음)") : "아직 없음") + " · " + screenState());
             ringAt = SystemClock.elapsedRealtime();
             spamChecked = spamHandled = ruleChecked = false;
             if (session != null && session.practice) session.finish("전화가 와서 연습을 멈춤");
@@ -5422,20 +6065,32 @@ public class CallAssistService extends AccessibilityService {
         lastState = state;
         if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state)) {
             cancelAnswer();
-            if (TelephonyManager.EXTRA_STATE_RINGING.equals(prev) && answering) {
+            boolean ourClick = screenClickAt > 0 && SystemClock.elapsedRealtime() - screenClickAt < 20000;   // 단추를 누르고 늦게 이어졌어도 이 앱이 시작한 것
+            t("통화 연결됨 · 앞 상태 " + stateName(prev) + (answering ? " · AI가 받는 중이었음" : "") + (ourClick ? " · 스크리닝 단추를 누른 뒤" : "") + (session != null ? " · 이미 AI 통화 중" : ""));
+            // 울림 → 끝 → 연결처럼 이상한 순서로 와도, 단추를 누른 직후(끝난 지 3초 안)면 이 앱이 시작한 스크리닝이다
+            boolean oddOrder = ourClick && TelephonyManager.EXTRA_STATE_IDLE.equals(prev) && SystemClock.elapsedRealtime() - idleAt < 3000;
+            if (((TelephonyManager.EXTRA_STATE_RINGING.equals(prev) && (answering || ourClick)) || oddOrder) && session == null) {
+                boolean viaScreen = screenAnswer || ourClick;
+                if ((ringNumber == null || ringNumber.trim().isEmpty()) && ourClick) ringNumber = lastRingNumber;   // 울림 → 끝 → 연결처럼 이상한 순서로 와도 번호는 그대로
                 answering = false;
-                if (screenAnswer) {
-                    screenAnswer = false;
+                screenAnswer = false;
+                if (viaScreen) {
+                    answeredBy = "screen";
                     startScreenSession();
                 } else {
                     startCallSession();
                 }
             } else if (TelephonyManager.EXTRA_STATE_RINGING.equals(prev) && session == null && !spamHandled) {
                 watchJoin();   // 내가 받았거나, 삼성이 스스로(자동 통화 스크리닝) 받았다: 스크리닝 화면이 확실할 때만 AI가 이어서 대답한다
+            } else if (session == null) {
+                t("AI는 이어받지 않아요" + (spamHandled ? "(스팸으로 정리한 전화)" : TelephonyManager.EXTRA_STATE_IDLE.equals(prev) ? "(내가 건 전화로 봄)" : "(울리던 전화가 아님)"));
             }
             return;
         }
         if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
+            t("통화 끝 · 앞 상태 " + stateName(prev) + (TelephonyManager.EXTRA_STATE_RINGING.equals(prev) ? "(받기 전에 끊김)" : ""));
+            idleAt = SystemClock.elapsedRealtime();
+            if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(prev)) screenClickAt = 0;   // 통화가 끝났다: 다음 연결(내가 거는 전화)은 이 앱과 상관없다
             cancelAnswer();
             if (joinWatch != null) main.removeCallbacks(joinWatch);
             joinWatch = null;
@@ -5444,14 +6099,21 @@ public class CallAssistService extends AccessibilityService {
             screenAnswer = false;
             if (session != null && !session.practice) session.finish("통화가 끊김");
             if (ringNumber != null && !ringNumber.trim().isEmpty()) AiCall.noteRing(this, ringNumber);   // 3분 안에 또 걸면 '다시 건 전화'
+            if (ringNumber != null) lastRingNumber = ringNumber;
             ringNumber = null;
         }
     }
 
+    private static String stateName(String st) {
+        return TelephonyManager.EXTRA_STATE_RINGING.equals(st) ? "울림" : TelephonyManager.EXTRA_STATE_OFFHOOK.equals(st) ? "통화 중" : TelephonyManager.EXTRA_STATE_IDLE.equals(st) ? "대기" : String.valueOf(st);
+    }
+
     private void onRingStart() {
         JSONObject set = AiCall.settings(this);
-        if (!set.optBoolean("on", false) || session != null) return;
         String how = set.optString("route", "speaker");
+        t("설정 · AI " + (set.optBoolean("on", false) ? "켜짐" : "꺼짐") + " · 받는 방법 " + how + " · 기다림 " + set.optInt("wait", 10) + "초 · 받을 전화 " + set.optString("who", "all")
+            + " · 이어서 대답 " + (set.optBoolean("joinAuto", true) ? "켜짐" : "꺼짐") + (session != null ? " · AI가 이미 통화 중" : ""));
+        if (!set.optBoolean("on", false) || session != null) return;
         if ("off".equals(how)) {   // 받지 않기: 스팸으로 기억한 번호 끊기·원링 기록만 한다
             setLive(null, "전화가 와요 · AI는 받지 않아요(받는 방법: 받지 않기)");
             return;
@@ -5461,11 +6123,14 @@ public class CallAssistService extends AccessibilityService {
         JSONObject rule = ruleChecked ? ruleNow(set, ringNumber) : null;
         if (decides(rule)) {
             if (!"ai".equals(rule.optString("act"))) {
+                t("사람마다 다르게: AI가 받지 않는 사람");
                 setLive(null, whyNot(set, ringNumber));
                 return;
             }
             wait = rule.optInt("wait", 3);
+            t("사람마다 다르게: " + wait + "초 뒤 AI가 받는 사람");
         }
+        t(wait + "초 뒤 " + ("screen".equals(how) ? "통화 스크리닝 단추를 누를게요" : "AI가 받을게요") + (ruleChecked ? "" : " (번호가 오면 사람마다 다르게를 다시 봄)"));
         setLive(null, "전화가 와요 · " + wait + "초 안에 안 받으면 " + ("screen".equals(how) ? "삼성 통화 스크리닝으로 " : "") + "AI가 받아요");
         answerTask = "screen".equals(how) ? this::tryScreen : this::tryAnswer;
         main.postDelayed(answerTask, wait * 1000L);
@@ -5482,11 +6147,13 @@ public class CallAssistService extends AccessibilityService {
         if (!decides(rule)) return;
         cancelAnswer();
         if (!"ai".equals(rule.optString("act"))) {
+            t("사람마다 다르게(번호가 늦게 옴): AI가 받지 않는 사람 · 예약 취소");
             setLive(null, whyNot(set, ringNumber));
             return;
         }
         int wait = rule.optInt("wait", 3);
         long left = Math.max(300, ringAt + wait * 1000L - SystemClock.elapsedRealtime());
+        t("사람마다 다르게(번호가 늦게 옴): " + wait + "초 뒤로 다시 예약(" + (left / 100) / 10.0 + "초 남음)");
         answerTask = "screen".equals(how) ? this::tryScreen : this::tryAnswer;
         main.postDelayed(answerTask, left);
         setLive(null, "전화가 와요 · " + wait + "초 안에 안 받으면 " + ("screen".equals(how) ? "삼성 통화 스크리닝으로 " : "") + "AI가 받아요");
@@ -5531,6 +6198,7 @@ public class CallAssistService extends AccessibilityService {
         SpamBook.Entry e = AiCall.spamBook(this).get(ringNumber);
         if (e == null) return;
         spamHandled = true;
+        t("스팸으로 기억한 번호(" + e.why + ") · " + ("reject".equals(act) ? "끊기" : "울리게 두기"));
         cancelAnswer();
         boolean rejected = "reject".equals(act) && rejectRinging();
         AiCall.rememberSpam(this, ringNumber, e.why);   // 몇 번째인지 센다
@@ -5631,52 +6299,92 @@ public class CallAssistService extends AccessibilityService {
      */
     private void tryScreen() {
         answerTask = null;
-        if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState) || session != null || spamHandled) return;
+        if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState) || session != null || spamHandled) {
+            t("기다린 시간이 지났지만 안 누름 · 지금 " + stateName(lastState) + (session != null ? " · AI 통화 중" : "") + (spamHandled ? " · 스팸 정리" : ""));
+            return;
+        }
         if (selfTest != null) selfTest.cancel();
         JSONObject set = AiCall.settings(this);
         String name = lookupName(ringNumber);
         if (!aiTakes(set, ringNumber, name)) {
+            t("AI가 받지 않음: " + whyNot(set, ringNumber));
             setLive(null, whyNot(set, ringNumber));
             return;
         }
-        screenClickTry(1);
+        t("기다린 시간이 지남 → 통화 스크리닝 단추 찾기");
+        try {
+            screenClickTry(1);
+        } catch (Throwable e) {
+            t("오류(단추 누르기): " + errText(e));
+        }
     }
 
     private void screenClickTry(int n) {
-        if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState) || session != null || answering) return;
+        if (!TelephonyManager.EXTRA_STATE_RINGING.equals(lastState) || session != null || answering) {
+            t("단추 찾기 그만 · 지금 " + stateName(lastState) + (answering ? " · 이미 누름" : ""));
+            return;
+        }
         Snap sn = snap();
         ScreenChat.Item btn = ScreenChat.findScreenButton(sn.items);
-        if (btn != null && clickSmall(sn.node(btn.idx), sn)) {
+        boolean clicked = btn != null && clickSmall(sn.node(btn.idx), sn);
+        if (btn != null && !clicked) t("‘" + btn.label() + "’ 단추는 찾았는데 누르지 못함(" + n + "번째)");
+        if (clicked) {
             answering = true;
             screenAnswer = true;
             answeredBy = "screen";
+            screenClickAt = SystemClock.elapsedRealtime();
             boolean assist = ScreenChat.isAssist(btn);   // '통화 어시스트': 바로 시작되거나 고르는 창이 뜬다
+            t("‘" + btn.label() + "’ 누름" + (assist ? " → 고르는 창이 뜨면 고를게요" : ""));
             if (assist) main.postDelayed(() -> screenChoiceTry(1), 700);
             answerCheck = () -> {   // 통화가 이어지지 않으면 실패로 남긴다(그때 화면을 남겨 고르는 창의 이름도 알 수 있게)
                 answerCheck = null;
                 if (answering && TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) {
                     answering = false;
                     screenAnswer = false;
+                    t("누른 뒤 " + (assist ? 10 : 5) + "초가 지나도 통화가 이어지지 않음");
                     failedRecord(lookupName(ringNumber), "‘" + btn.label() + "’ 단추를 눌렀는데 통화 스크리닝이 시작되지 않았어요", snap());
                 }
             };
-            main.postDelayed(answerCheck, assist ? 7000 : 4000);
+            main.postDelayed(answerCheck, assist ? 10000 : 5000);
             return;
         }
-        if (n == 1) showInCall();   // 헤드업 알림으로만 떠 있으면 단추가 없다: 전화 화면을 앞으로
+        if (btn == null) t("통화 스크리닝 단추 없음(" + n + "번째) · 보이는 앱: " + appsOf(sn));
+        if (n == 1) {
+            showInCall();   // 헤드업 알림으로만 떠 있으면 단추가 없다: 전화 화면을 앞으로
+            t("전화 화면을 앞으로 가져옴");
+        }
         if (n < 4) {
-            main.postDelayed(() -> screenClickTry(n + 1), 700);
+            main.postDelayed(() -> {
+                try { screenClickTry(n + 1); } catch (Throwable e) { t("오류(단추 누르기): " + errText(e)); }
+            }, 700);
             return;
         }
         failedRecord(lookupName(ringNumber), "받지 않음: 전화 화면에서 ‘통화 어시스트’나 ‘통화 스크리닝’ 단추를 찾지 못했어요. 전화 앱 → ⋮ → 설정 → 통화 스크리닝이 켜져 있는지 보세요", sn);
     }
 
-    /** '통화 어시스트'를 누른 뒤 고르는 창이 뜨면 '통화 스크리닝'(또는 '텍스트 통화')을 고른다. 바로 시작됐으면(전화가 이어짐) 할 일 없음 */
+    /** 화면에 보이는 앱들(진행 기록용, 짧게) */
+    private static String appsOf(Snap sn) {
+        java.util.LinkedHashSet<String> pk = new java.util.LinkedHashSet<>();
+        for (ScreenChat.Item it : sn.items) if (!it.pkg.isEmpty()) pk.add(it.pkg.replace("com.samsung.android.", "삼성.").replace("com.android.", "안드로이드.").replace("com.google.android.", "구글."));
+        String j = String.join(", ", pk);
+        return j.isEmpty() ? "없음(화면을 못 읽음)" : (j.length() > 90 ? j.substring(0, 90) + "…" : j);
+    }
+
+    /** '통화 어시스트'를 누른 뒤 고르는 창이 뜨면 '텍스트 통화'(없으면 '통화 스크리닝')를 고른다. 바로 시작됐으면(전화가 이어짐) 할 일 없음 */
     private void screenChoiceTry(int n) {
         if (!answering || !screenAnswer || session != null || !TelephonyManager.EXTRA_STATE_RINGING.equals(lastState)) return;
-        Snap sn = snap();
-        ScreenChat.Item c = ScreenChat.findScreenChoice(sn.items);
-        if (c != null && clickRow(sn.node(c.idx), sn)) return;
+        try {
+            Snap sn = snap();
+            ScreenChat.Item c = ScreenChat.findScreenChoice(sn.items);
+            if (c != null && clickRow(sn.node(c.idx), sn)) {
+                t("고르는 창에서 ‘" + c.label() + "’ 고름");
+                return;
+            }
+            if (c != null && n == 1) t("고르는 창의 ‘" + c.label() + "’을(를) 누르지 못함");
+            if (n >= 7) t("고르는 창이 안 보임(바로 시작되는 화면으로 봄)");
+        } catch (Throwable e) {
+            t("오류(고르는 창): " + errText(e));
+        }
         if (n < 7) main.postDelayed(() -> screenChoiceTry(n + 1), 700);
     }
 
@@ -5704,6 +6412,8 @@ public class CallAssistService extends AccessibilityService {
         AiCall.put(rec, "summary", why);
         AiCall.put(rec, "failed", true);
         if (sn != null) AiCall.put(rec, "snap", ScreenChat.snapshot(sn.items, sn.w, sn.h, 1500));   // 단추 이름을 맞추려고 화면 구조를 남긴다(번호는 가림)
+        t("못 받음으로 기록: " + why);
+        AiCall.put(rec, "trace", new JSONArray(callTrace.subList(Math.max(0, callTrace.size() - 100), callTrace.size())));
         AiCall.addLog(this, rec);
         setLive(null, why);
     }
@@ -5728,31 +6438,59 @@ public class CallAssistService extends AccessibilityService {
      */
     private void watchJoin() {
         JSONObject set = AiCall.settings(this);
-        if (!set.optBoolean("on", false) || !"screen".equals(set.optString("route")) || !set.optBoolean("joinAuto", true)) return;
+        if (!set.optBoolean("on", false) || !"screen".equals(set.optString("route")) || !set.optBoolean("joinAuto", true)) {
+            t("AI는 이어받지 않아요 · " + (!set.optBoolean("on", false) ? "AI 꺼짐" : !"screen".equals(set.optString("route")) ? "받는 방법이 통화 스크리닝이 아님" : "‘삼성이 받은 전화에도 이어서 대답’이 꺼짐"));
+            return;
+        }
         String name = lookupName(ringNumber);
-        if (!aiTakes(set, ringNumber, name)) return;   // 사람마다 다르게 'AI가 받지 않기'면 삼성이 받은 통화에도 끼지 않는다
+        if (!aiTakes(set, ringNumber, name)) {   // 사람마다 다르게 'AI가 받지 않기'면 삼성이 받은 통화에도 끼지 않는다
+            t("AI는 이어받지 않아요 · " + whyNot(set, ringNumber));
+            return;
+        }
+        t("직접 받았는지, 삼성이 받았는지 확인 중(스크리닝 화면이면 AI가 이어받아요)");
         joinTries = joinHits = 0;
+        joinMarkSeen = false;
+        joinWhy = "";
         final ScreenChat probe = new ScreenChat(SystemClock.elapsedRealtime(), name, ringNumber);
         joinWatch = new Runnable() {
             @Override
             public void run() {
                 joinWatch = null;
                 if (session != null || !TelephonyManager.EXTRA_STATE_OFFHOOK.equals(lastState)) return;
-                Snap sn = snap();
-                if (probe.screeningStrong(sn.items, sn.w)) {
-                    if (++joinHits >= 2) {
-                        answeredBy = "screen-auto";
-                        startScreenSession();
-                        return;
+                Snap sn = null;
+                try {
+                    sn = snap();
+                    String why = probe.strongWhy(sn.items, sn.w);
+                    boolean mark = ScreenChat.screeningSign(sn.items);   // '통화 어시스트'만으로는 아니다(보통 통화 화면에도 있다)
+                    if (mark) joinMarkSeen = true;
+                    if (!why.equals(joinWhy)) {
+                        joinWhy = why;
+                        t("스크리닝 화면 확인(" + (joinTries + 1) + "번째): " + why + (mark ? " · 스크리닝 낌새 있음" : ""));
                     }
-                } else {
-                    joinHits = 0;
-                    if (joinTries == 2 && ScreenChat.markAnywhere(sn.items)) showInCall();
+                    if (why.startsWith("확실")) {
+                        if (++joinHits >= 2) {
+                            answeredBy = "screen-auto";
+                            t("삼성 통화 스크리닝이 확실 → AI가 이어받아요");
+                            startScreenSession();
+                            return;
+                        }
+                    } else {
+                        joinHits = 0;
+                        if ((joinTries == 2 || joinTries == 8) && mark) {
+                            showInCall();   // 알림으로만 스크리닝 중이면 화면이 보여야 읽고 쓸 수 있다
+                            t("통화 화면을 앞으로 가져옴");
+                        }
+                    }
+                } catch (Throwable e) {
+                    t("오류(스크리닝 확인): " + errText(e));
                 }
-                if (++joinTries < 15) {
+                if (++joinTries < 25) {
                     joinWatch = this;
                     main.postDelayed(this, 700);
+                    return;
                 }
+                t("이어받지 않음 · 17초 동안 스크리닝 화면이 확실하지 않았어요" + (joinMarkSeen ? "(스크리닝 표시는 봤어요)" : "(직접 받은 통화로 봄)"));
+                if (joinMarkSeen) failedRecord(lookupName(ringNumber), "삼성 통화 스크리닝은 시작됐는데 AI가 이어받지 못했어요(스크리닝 화면을 확실히 알아보지 못했어요)", sn);
             }
         };
         main.postDelayed(joinWatch, 600);
@@ -5760,11 +6498,23 @@ public class CallAssistService extends AccessibilityService {
 
     /** 삼성 통화 스크리닝으로 받았다: 소리는 건드리지 않고(스피커·음량·포그라운드 서비스 없음) 화면으로만 대화한다 */
     private void startScreenSession() {
-        final Session s = new Session(false, ringNumber, lookupName(ringNumber), true);
-        session = s;
-        offhookAt = SystemClock.elapsedRealtime();
-        wakeOn(s.set.optInt("maxSec", 150) + 60);   // 화면이 꺼지면 스크리닝 화면을 읽고 쓰기 어렵다
-        s.beginScreen();
+        t("AI 시작 · 통화 스크리닝 화면으로 대화(" + ("screen-auto".equals(answeredBy) ? "삼성 스크리닝이 먼저 받은 통화" : "이 앱이 단추를 누름") + ")");
+        try {
+            final Session s = new Session(false, ringNumber, lookupName(ringNumber), true);
+            session = s;
+            offhookAt = SystemClock.elapsedRealtime();
+            wakeOn(s.set.optInt("maxSec", 150) + 60);   // 화면이 꺼지면 스크리닝 화면을 읽고 쓰기 어렵다
+            s.beginScreen();
+        } catch (Throwable e) {
+            t("오류(AI 시작): " + errText(e));
+            Session s = session;
+            session = null;
+            if (s != null) {
+                try { s.finish("오류로 멈춤"); } catch (Throwable e2) { t("오류(멈추기): " + errText(e2)); }
+            } else {
+                failedRecord(lookupName(ringNumber), "AI를 시작하지 못했어요(앱 오류: " + e.getClass().getSimpleName() + ")", null);
+            }
+        }
     }
 
     /** 스피커 확인이 끝났다(켜졌거나, 세 번 해 보고 포기): 인사한다. 통화 소리 길이 열리도록 받은 뒤 1.5초는 기다린다 */
@@ -6689,6 +7439,7 @@ public class CallAssistService extends AccessibilityService {
         final ByteArrayOutputStream heard = new ByteArrayOutputStream();
         String speakerHow = "";
         boolean started, stopped, urgentSent, inCallShown;
+        int tickErrors;   // 통화 스크리닝 화면으로 대화하다 난 오류 수
         boolean ownerSoonPending;   // 내가 알림에서 '곧 전화한다고 전하기'를 골랐다(말하기 방식: 상대 말이 끝나면 그 말을 한다)
         int sttOk, sttFail, maxLevel, turns, silentTurns;
         int cantHear;          // 상대가 처음부터 "여보세요"·"안 들려요"만 한 번 수(폰 스피커 방식: AI 목소리가 안 가는 낌새)
@@ -6807,9 +7558,13 @@ public class CallAssistService extends AccessibilityService {
             if (timeLimit != null) main.removeCallbacks(timeLimit);
             main.removeCallbacks(screenTick);
             if (viaScreen && drv != null) {   // 통화 스크리닝 진행 기록을 점검 결과에 옮긴다
-                drv.close();
+                try {
+                    drv.close();
+                    for (String nt : drv.takeNotes()) t("AI: " + nt);
+                } catch (Throwable e) { t("오류(끝내기): " + errText(e)); }
                 for (java.util.Map.Entry<String, Object> e : drv.diag.entrySet()) AiCall.put(diag, e.getKey(), e.getValue());
             }
+            if (!practice) t("AI 끝 · " + reason + (viaScreen && drv != null ? " · 들은 말 " + drv.heardCount + " · 보낸 말 " + drv.sentCount : ""));
             stopTurn();
             stopVoice();
             if (!practice) {
@@ -6866,6 +7621,7 @@ public class CallAssistService extends AccessibilityService {
                 AiCall.put(diag, "turns", turns);
             }
             AiCall.put(rec, "diag", diag);
+            if (!practice) AiCall.put(rec, "trace", new JSONArray(callTrace.subList(Math.max(0, callTrace.size() - 100), callTrace.size())));
             AiCall.addLog(CallAssistService.this, rec);
             if (!practice && !viaScreen) uplinkResult(this);
             if (!practice && number != null && !number.trim().isEmpty() && name == null) {   // 번호를 기억한다(연락처에 있는 사람은 빼고)
@@ -6928,14 +7684,30 @@ public class CallAssistService extends AccessibilityService {
             main.postDelayed(screenTick, 600);
         }
 
-        /** 0.4초마다: 화면을 읽어 ScreenDriver에 주고, 돌려준 일(글 넣기 · 누르기 · 끊기 …)을 한다 */
+        /** 0.4초마다: 화면을 읽어 ScreenDriver에 주고, 돌려준 일(글 넣기 · 누르기 · 끊기 …)을 한다. 오류가 나도 멈추지 않고 기록한다(열 번 넘으면 물러남) */
         void screenTick() {
+            if (stopped || drv == null) return;
+            try {
+                screenTickOnce();
+            } catch (Throwable e) {
+                if (++tickErrors <= 3) t("오류(화면으로 대화): " + errText(e));
+                AiCall.put(diag, "error", errText(e));
+                if (tickErrors >= 10) {
+                    finish("오류로 멈춤");
+                    return;
+                }
+                if (!stopped) main.postDelayed(screenTick, 400);
+            }
+        }
+
+        private void screenTickOnce() {
             if (stopped || drv == null) return;
             long now = SystemClock.elapsedRealtime();
             // 스크리닝 중에 통화 소리가 스피커로 나오고 있나(삼성 '듣기'를 켰거나 스피커가 켜짐): 폰에서 상대 목소리가 들린다. 기록에만 남긴다
             if (++spkChecks % 10 == 1 && !diag.has("spk") && speakerIsOn()) AiCall.put(diag, "spk", "on");
             Snap sn = snap();
             List<ScreenDriver.Act> acts = drv.tick(sn.items, sn.w, sn.h, now, screenOn());
+            for (String nt : drv.takeNotes()) t("AI: " + nt);
             if (brain.urgent && !urgentSent) {
                 urgentSent = true;
                 if (brain.money) notifyNow(NOTI_URGENT, CH_URGENT, "급하다며 돈 얘기를 해요 · " + who(), "꼭 직접 확인하세요. — " + brain.summary(), false, false);
@@ -6973,7 +7745,11 @@ public class CallAssistService extends AccessibilityService {
                         n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
                         Bundle b = new Bundle();
                         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, a.text);
-                        return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                        if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) return true;
+                        t("AI: 글 넣기가 거절돼 붙여넣기로 다시");
+                        return pasteInto(n, a.text);   // 글 넣기를 받지 않는 입력 칸: 클립보드로 붙여 넣는다
+                    case ScreenDriver.Act.PASTE:
+                        return pasteInto(n, a.text);
                     case ScreenDriver.Act.CLICK:
                         return clickNode(n, a.climb);
                     case ScreenDriver.Act.IME:
@@ -6984,6 +7760,23 @@ public class CallAssistService extends AccessibilityService {
             } catch (Exception e) {
                 return false;
             }
+        }
+    }
+
+    /** 클립보드에 글을 넣고 입력 칸에 붙여 넣는다(이미 든 글은 비운 뒤). 글 넣기(SET_TEXT)를 받지 않는 입력 칸에 쓴다 */
+    private boolean pasteInto(AccessibilityNodeInfo n, String text) {
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null || text == null) return false;
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("핀포인트 AI 비서", text));
+            n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            Bundle clear = new Bundle();
+            clear.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+            n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, clear);
+            return n.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+        } catch (Exception e) {
+            return false;
         }
     }
 
