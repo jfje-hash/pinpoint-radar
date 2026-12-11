@@ -3665,12 +3665,12 @@ final class AiCall {
 
     /** 키 저장(빈 글이면 지운다). 키처럼 보이지 않으면 false */
     static boolean setGemKey(Context c, String k) {
-        String t = k == null ? "" : k.replaceAll("\\s+", "");
-        if (t.isEmpty()) {
+        if (k == null || k.trim().isEmpty()) {
             prefs(c).edit().remove("gemKey").remove("gemStatus").apply();
             return true;
         }
-        if (!Gem.keyLooksOk(t)) return false;
+        String t = Gem.pickKey(k);   // 새 키(AQ.…)에는 점이 들어 있다. 설명 글이 같이 붙어 와도 키만 고른다
+        if (t.isEmpty()) return false;
         prefs(c).edit().putString("gemKey", t).remove("gemStatus").apply();
         return true;
     }
@@ -6225,9 +6225,25 @@ final class Gem {
         }
     }
 
-    /** 키처럼 보이나(구글 API 키는 보통 AIza로 시작하는 39자) */
+    /**
+     * 키처럼 보이나: 띄어쓰기 없는 영문·숫자·기호 20~300자.
+     * 2026년 5월 28일부터 AI 스튜디오는 'AQ.'로 시작하는 새 키(인증 키, 점이 들어 있다)를 만들고, 예전 키는 'AIza'로 시작한다
+     */
     static boolean keyLooksOk(String k) {
-        return k != null && k.trim().matches("[A-Za-z0-9_\\-]{20,200}");
+        return k != null && k.trim().matches("[!-~]{20,300}");
+    }
+
+    /** 붙여 넣은 글에서 키만 골라낸다(앞뒤 설명 글 · 줄바꿈 · 보이지 않는 글자가 섞여도). 없으면 "" */
+    static String pickKey(String raw) {
+        if (raw == null) return "";
+        String s = raw.replaceAll("[\\u200B-\\u200D\\uFEFF]", "");
+        String best = "";
+        for (String tok : s.split("[\\s\"'“”‘’<>(),]+")) {
+            if (!keyLooksOk(tok)) continue;
+            if (tok.startsWith("AQ.") || tok.startsWith("AIza")) return tok;
+            if (tok.length() > best.length()) best = tok;
+        }
+        return best;
     }
 }
 EOF_GEM

@@ -332,10 +332,10 @@ audio.ac-audio{width:100%;margin-top:8px;height:40px}
         <p class="hint" style="margin:4px 0 0">구글 Gemini 키를 넣으면 AI가 상대 말을 앞뒤 문맥으로 알아듣고 사람처럼 짧게 대답해요. 키가 없거나, 인터넷이 안 되거나, Gemini가 5초 안에 대답하지 않으면 지금처럼 대화 규칙으로 대답해요.</p>
         <label class="opt"><input type="checkbox" id="acGemOn"><span>Gemini로 대답하기</span></label>
         <label class="fl" for="acGemKey">Gemini API 키</label>
-        <div class="row" style="margin-top:0"><input id="acGemKey" class="grow" type="password" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="복사한 API 키를 붙여 넣기 (보통 AIza로 시작)"><button class="btn small primary" id="acGemSave">저장</button></div>
+        <div class="row" style="margin-top:0"><input id="acGemKey" class="grow" type="password" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="복사한 API 키를 붙여 넣기 (AQ. 또는 AIza로 시작)"><button class="btn small primary" id="acGemSave">저장</button></div>
         <div class="row"><button class="btn small" id="acGemTest">연결 시험</button><button class="btn small ghost" id="acGemDel">키 지우기</button></div>
         <p class="hint" id="acGemOut" role="status"></p>
-        <p class="hint">키 받기: 폰 브라우저에서 aistudio.google.com/apikey 에 구글 계정으로 들어가 약관에 동의하고 ‘API 키 만들기’를 누른 뒤, 만들어진 키를 복사하세요. 무료로 쓸 수 있지만 하루에 쓸 수 있는 양이 정해져 있어요. 다 쓰면 그날은 대화 규칙으로 대답해요.</p>
+        <p class="hint">키 받기: 폰 브라우저에서 aistudio.google.com/apikey 에 구글 계정으로 들어가 약관에 동의하고 ‘API 키 만들기’를 누른 뒤, 만들어진 키(AQ. 또는 AIza로 시작)를 복사 단추로 복사하세요. 무료로 쓸 수 있지만 하루에 쓸 수 있는 양이 정해져 있어요. 다 쓰면 그날은 대화 규칙으로 대답해요.</p>
         <p class="hint">통화하는 동안 상대가 한 말이 구글 서버로 가요. 무료 키로 보낸 내용은 구글이 서비스를 고치는 데 쓸 수 있어요. 키는 이 폰에만 저장되고 진행 기록 복사에도 들어가지 않아요.</p>
       </div>
     </details>
@@ -3068,10 +3068,14 @@ function acRenderGem() {
 function acGemSave() {
   const n = acN(); if (!n) return;
   if (typeof n.aiCallGemKey !== 'function') { toast('앱을 새 판으로 업데이트해야 써요'); return; }
-  const k = String($('#acGemKey').value || '').replace(/\s+/g, '');
+  const k = String($('#acGemKey').value || '').trim();   // 키만 골라내는 일은 앱이 한다(설명 글이 같이 붙어 와도)
   if (!k) { toast('키를 붙여 넣으세요'); return; }
   const r = acJson(acCall('aiCallGemKey', k), null);
-  if (!r || !r.ok) { toast('키 모양이 아니에요. AI 스튜디오에서 복사한 키를 그대로 붙여 넣으세요'); return; }
+  if (!r || !r.ok) {   // 무엇이 들어갔는지 짧게 알려 준다(키 전체는 보이지 않게 앞 세 글자와 길이만)
+    const head = k.replace(/\s+/g, '').slice(0, 3);
+    toast(`키 모양이 아니에요(${k.length}자, ‘${head}’로 시작). AI 스튜디오의 복사 단추로 복사한 키를 그대로 붙여 넣으세요`, 5000);
+    return;
+  }
   $('#acGemKey').value = '';
   if (AC.st) AC.st.gem = r;
   AC.gemMsg = null;
